@@ -70,7 +70,8 @@ public final class PythonRuntime implements Bridge {
         }
         Status status = cancelled.get() ? Status.STOPPED : last.status();
         String message = status == Status.SUCCESS
-            ? "Kedua skenario lulus: total " + totalActions + " aksi, " + totalWater + " unit air."
+            ? (puzzle.scenarioCount() == 2 ? "Kedua" : "Semua " + puzzle.scenarioCount())
+                + " skenario lulus: total " + totalActions + " aksi, " + totalWater + " unit air."
             : scenarios.getLast().id() + ": " + last.message();
         return new Execution(status,last.snapshot(),List.of(),output.text(),message,last.reusable(),scenarios);
     }

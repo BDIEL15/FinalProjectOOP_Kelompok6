@@ -11,7 +11,7 @@ import java.util.*;
 
 /** Candidate content; concept-use verification is separate from world success. */
 public enum PuzzleDefinition {
-    ONE(1, 2), TWO(2, 4), THREE(3, 4), FOUR(4, 4), FIVE(5,2);
+    ONE(1, 2), TWO(2, 4), THREE(3, 4), FOUR(4, 4), FIVE(5, 4);
     private final int number, columns;
 
     PuzzleDefinition(int number, int columns) {
@@ -40,7 +40,7 @@ public enum PuzzleDefinition {
             case TWO -> 7;
             case THREE -> 5;
             case FOUR -> 10;
-            case FIVE -> 10;
+            case FIVE -> 15;
         };
     }
 
@@ -97,7 +97,7 @@ public enum PuzzleDefinition {
         }
 
         if (this == FIVE) {
-            return "Siram semua petak kering pada grid 2x2. Gunakan needs_water() dan bergerak ke empat arah.";
+            return "Siram semua petak kering di tiga skenario yang berubah-ubah dengan satu kode yang sama. Air 2 unit/skenario; gunakan for dan needs_water().";
         }
 
         if (this == TWO) {
@@ -127,9 +127,9 @@ public enum PuzzleDefinition {
                 "Batas: " + actionLimit() + " aksi dan 2 air per skenario. Satu kode harus lulus keduanya.");
 
             case FIVE -> List.of(
-                "Rover menemukan kebun baru dengan empat petak dalam grid 2x2.",
-                "Posisi petak kering berubah di setiap skenario. Gunakan needs_water() sebelum menyiram.",
-                "Batas: " + actionLimit() + " aksi dan 2 air per skenario."
+                "Kebun berubah: posisi petak kering berbeda di tiga skenario (p5-a, p5-b, p5-c).",
+                "Program yang menghafal satu posisi akan gagal. Generalisasikan dengan loop for dan needs_water().",
+                "Batas: " + actionLimit() + " aksi dan 2 air per skenario. Satu kode harus lulus ketiganya."
             );
         };
     }
@@ -166,9 +166,9 @@ public enum PuzzleDefinition {
             };
 
             case FIVE -> switch (tier) {
-                case 1 -> "Periksa kondisi air di setiap petak sebelum menyiram.";
-                case 2 -> "needs_water() membaca kondisi petak aktif. Gunakan water() hanya jika petak kering.";
-                default -> "if needs_water():\n    water()\nmove(\"north\")\n# lanjutkan pemeriksaan petak lainnya";
+                case 1 -> "Posisi petak kering berubah di tiga skenario. Jangan menghafal posisi satu skenario.";
+                case 2 -> "Gabungkan loop for untuk memeriksa keempat petak dan sensor needs_water() sebelum water().";
+                default -> "for x in range(4):\n    if needs_water():\n        # siram petak kering\n    # pindah east bila belum di petak terakhir";
             };
         };
     }
@@ -254,35 +254,24 @@ public enum PuzzleDefinition {
         if (this == THREE) return "# Panen hanya yang matang; can_harvest() membaca petak aktif.\nfor x in range(4):\n    # Periksa sensor sebelum harvest().\n    if x < 3:\n        move(\"east\")\n";
 
         if (this == FIVE) {
-            return "# Periksa kondisi air pada setiap petak.\n"
-                + "# Gunakan needs_water() untuk mengecek petak kering.\n"
-                + "# Gunakan water() untuk menyiram.\n"
-                + "# Rover dapat bergerak north, east, south, dan west.\n";
+            return "# Kebun Berubah: 3 skenario berbeda, 1 kode yang sama.\n"
+                + "# Gunakan loop for dan needs_water() agar lulus semua skenario.\n"
+                + "for x in range(4):\n"
+                + "    # Periksa sensor air di sini.\n"
+                + "    if x < 3:\n"
+                + "        move(\"east\")\n";
         }
 
         return "# Panen empat tanaman. Coba gunakan for.\nfor x in range(4):\n    harvest()\n    # Bergerak east jika masih ada petak berikutnya.\n";
     }
 
     public String reference() {
-        if (this == FOUR) return "for x in range(4):\n    if needs_water():\n        water()\n    if x < 3:\n        move(\"east\")";
+        if (this == FOUR || this == FIVE) return "for x in range(4):\n    if needs_water():\n        water()\n    if x < 3:\n        move(\"east\")";
 
         if (this == ONE) return "harvest()\nmove(\"east\")\nharvest()";
 
         if (this == THREE) return "for x in range(4):\n    if can_harvest():\n        harvest()\n    if x < 3:\n        move(\"east\")";
 
-        if (this == FIVE) {
-            return "if needs_water():\n"
-                + "    water()\n"
-                + "move(\"north\")\n"
-                + "if needs_water():\n"
-                + "    water()\n"
-                + "move(\"east\")\n"
-                + "if needs_water():\n"
-                + "    water()\n"
-                + "move(\"south\")\n"
-                + "if needs_water():\n"
-                + "    water()";
-        }
         return "for x in range(4):\n    harvest()\n    if x < 3:\n        move(\"east\")";
     }
 }

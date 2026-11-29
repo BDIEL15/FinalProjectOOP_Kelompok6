@@ -90,14 +90,15 @@ public final class PuzzleCatalog {
                     puzzleId,
                     rulesVersion,
                     fixtureVersion,
+                    4,
+                    1,
                     2,
-                    2,
-                    2,
-                    8,
+                    12,
                     1024,
                     List.of(
                         List.of(0, 3),
-                        List.of(1, 2)
+                        List.of(1, 2),
+                        List.of(2, 3)
                     )
                 )
             );
