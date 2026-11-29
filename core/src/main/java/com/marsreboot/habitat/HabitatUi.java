@@ -173,6 +173,7 @@ public final class HabitatUi implements Disposable {
     private final LabelStyle emeraldStyle;
     private final LabelStyle amberStyle;
     private final ScoreBackendClient scoreBackend;
+    private PuzzleDefinition selectedScorePuzzle = PuzzleDefinition.ONE;
 
     // Reflection fields inspected by desktop smoke tests
     private final Window inspection;
@@ -674,6 +675,14 @@ public final class HabitatUi implements Disposable {
         accountCard.add(backendLoginButton).height(30f).growX().padTop(6f).padRight(4f);
         accountCard.add(backendLogoutButton).height(30f).growX().padTop(6f).row();
 
+        Table scorePuzzleTabs = new Table();
+        for (PuzzleDefinition puzzle : PuzzleDefinition.values()) {
+            TextButton tab = new TextButton("P" + puzzle.number(), hudPillBtnStyle);
+            tab.addListener(onAction(() -> selectScorePuzzle(puzzle)));
+            scorePuzzleTabs.add(tab).height(24f).growX().padRight(4f);
+        }
+        accountCard.add(scorePuzzleTabs).growX().minWidth(0).colspan(3).padTop(6f).row();
+
         backendBestScoreLabel = new Label("Rekor P1: masuk untuk melihat", mutedStyle);
         accountCard.add(backendBestScoreLabel).growX().minWidth(0).left().colspan(3).padTop(4f).row();
 
@@ -798,8 +807,17 @@ public final class HabitatUi implements Disposable {
         activeOverlay = (activeOverlay == overlay) ? AuxOverlay.NONE : overlay;
         updateAuxOverlayVisibility();
         if (activeOverlay == AuxOverlay.MISSION_MAP) {
-            refreshBackendLeaderboard();
-            if (scoreBackend.isLoggedIn()) refreshBackendBestScore();
+            selectScorePuzzle(coordinator.view().puzzle());
+        }
+    }
+
+    private void selectScorePuzzle(PuzzleDefinition puzzle) {
+        selectedScorePuzzle = puzzle;
+        refreshBackendLeaderboard();
+        if (scoreBackend.isLoggedIn()) {
+            refreshBackendBestScore();
+        } else {
+            backendBestScoreLabel.setText("Rekor P" + puzzle.number() + ": masuk untuk melihat");
         }
     }
 
@@ -906,7 +924,7 @@ public final class HabitatUi implements Disposable {
             scoreBackend.register(username, password);
             backendStatusLabel.setText("Akun dibuat. Tekan Masuk dengan kata sandi yang sama.");
         } catch (Exception error) {
-            backendStatusLabel.setText("Daftar gagal: " + error.getMessage());
+            backendStatusLabel.setText("Daftar gagal: " + ScoreBackendClient.errorMessage(error));
         }
     }
 
@@ -926,7 +944,7 @@ public final class HabitatUi implements Disposable {
             refreshBackendBestScore();
             syncPuzzle();
         } catch (Exception error) {
-            backendStatusLabel.setText("Login gagal: " + error.getMessage());
+            backendStatusLabel.setText("Login gagal: " + ScoreBackendClient.errorMessage(error));
         }
     }
 
@@ -934,50 +952,51 @@ public final class HabitatUi implements Disposable {
         try {
             scoreBackend.logout();
             backendStatusLabel.setText("Kamu sudah keluar dari akun.");
-            backendBestScoreLabel.setText("Rekor P1: masuk untuk melihat");
+            backendBestScoreLabel.setText("Rekor P" + selectedScorePuzzle.number() + ": masuk untuk melihat");
             syncPuzzle();
         } catch (Exception error) {
-            backendStatusLabel.setText("Gagal keluar: " + error.getMessage());
+            backendStatusLabel.setText("Gagal keluar: " + ScoreBackendClient.errorMessage(error));
         }
     }
 
     private void refreshBackendBestScore() {
+        String tag = "P" + selectedScorePuzzle.number();
         try {
-            Integer bestScore = scoreBackend.getBestScore();
+            Integer bestScore = scoreBackend.getBestScore(selectedScorePuzzle);
 
             if (bestScore == null) {
-                backendBestScoreLabel.setText("Rekor P1: belum ada skor");
+                backendBestScoreLabel.setText("Rekor " + tag + ": belum ada skor");
             } else {
-                backendBestScoreLabel.setText("Rekor terbaik P1: " + bestScore + " aksi");
+                backendBestScoreLabel.setText("Rekor terbaik " + tag + ": " + bestScore + " aksi");
             }
         } catch (Exception error) {
-            backendBestScoreLabel.setText("Rekor P1 belum bisa dimuat.");
+            backendBestScoreLabel.setText("Rekor " + tag + " belum bisa dimuat.");
         }
     }
 
     private void refreshBackendLeaderboard() {
+        String tag = "P" + selectedScorePuzzle.number();
         try {
-            List<String> rows = scoreBackend.getLeaderboard();
+            List<String> rows = scoreBackend.getLeaderboard(selectedScorePuzzle);
             if (rows.isEmpty()) {
-                backendLeaderboardLabel.setText("Papan skor P1: belum ada skor.");
+                backendLeaderboardLabel.setText("Papan skor " + tag + ": belum ada skor.");
                 return;
             }
 
-            StringBuilder text = new StringBuilder("Papan skor P1 (aksi paling sedikit):");
+            StringBuilder text = new StringBuilder("Papan skor " + tag + " (aksi paling sedikit):");
             int shown = Math.min(5, rows.size());
             for (int i = 0; i < shown; i++) {
                 text.append("\n").append(rows.get(i));
             }
             backendLeaderboardLabel.setText(text.toString());
         } catch (Exception error) {
-            backendLeaderboardLabel.setText("Papan skor belum bisa dimuat. Cek backend lalu coba lagi.");
+            backendLeaderboardLabel.setText("Papan skor " + tag + " belum bisa dimuat. Cek koneksi lalu coba lagi.");
         }
     }
 
     private void saveCurrentScore(RunCoordinator.View view) {
-        // Backend saat ini hanya menyimpan skor P1 (puzzleId=P1, fixture p1-a).
-        if (view.puzzle() != PuzzleDefinition.ONE || view.status() != Status.SUCCESS) {
-            backendStatusLabel.setText("Selesaikan puzzle P1 dulu sebelum menyimpan skor.");
+        if (view.status() != Status.SUCCESS) {
+            backendStatusLabel.setText("Selesaikan puzzle dulu sebelum menyimpan skor.");
             return;
         }
 
@@ -993,15 +1012,19 @@ public final class HabitatUi implements Disposable {
 
         scoreAttemptedGeneration = view.generation();
 
+        PuzzleDefinition puzzle = view.puzzle();
+        String tag = "P" + puzzle.number();
         try {
-            int actionCount = view.snapshot().actionCount();
-            scoreBackend.submitScore(scoreSubmissionId, actionCount);
+            int actionCount = puzzle.scenarioCount() > 1 ? view.totalActions() : view.snapshot().actionCount();
+            int waterUsed = puzzle.scenarioCount() > 1 ? view.totalWaterUsed() : view.snapshot().waterUsed();
+            scoreBackend.submitScore(scoreSubmissionId, puzzle, actionCount, waterUsed);
             scoreSavedGeneration = view.generation();
-            backendStatusLabel.setText("Skor P1 berhasil disimpan.");
+            selectedScorePuzzle = puzzle;
+            backendStatusLabel.setText("Skor " + tag + " berhasil disimpan.");
             refreshBackendBestScore();
             refreshBackendLeaderboard();
         } catch (Exception error) {
-            backendStatusLabel.setText("Skor belum tersimpan: " + error.getMessage());
+            backendStatusLabel.setText("Skor " + tag + " belum tersimpan: " + ScoreBackendClient.errorMessage(error));
         }
     }
 
@@ -1063,10 +1086,10 @@ public final class HabitatUi implements Disposable {
         updateStatusBadge(st, view.completed());
         updateMissionMapCard(st, view.completed(), harvests, actions, maxActions);
 
-        boolean scorablePuzzle = view.puzzle() == PuzzleDefinition.ONE;
-        if (st == Status.SUCCESS && scorablePuzzle) {
+        String currentPuzzleTag = "P" + view.puzzle().number();
+        if (st == Status.SUCCESS) {
             if (!scoreBackend.isLoggedIn()) {
-                backendStatusLabel.setText("Puzzle sukses. Masuk untuk menyimpan skornya.");
+                backendStatusLabel.setText("Puzzle " + currentPuzzleTag + " sukses. Masuk untuk menyimpan skornya.");
             } else if (scoreAttemptedGeneration != view.generation()) {
                 saveCurrentScore(view);
             }
@@ -1079,13 +1102,13 @@ public final class HabitatUi implements Disposable {
         backendUsernameField.setDisabled(loggedIn);
         backendPasswordField.setDisabled(loggedIn);
 
-        boolean scoreCanBeSaved = st == Status.SUCCESS && loggedIn && scorablePuzzle;
+        boolean scoreCanBeSaved = st == Status.SUCCESS && loggedIn;
         saveScoreButton.setVisible(scoreCanBeSaved);
         saveScoreButtonCell.height(scoreCanBeSaved ? 30f : 0f).padTop(scoreCanBeSaved ? 4f : 0f);
         saveScoreButton.setDisabled(!scoreCanBeSaved || scoreSavedGeneration == view.generation());
         saveScoreButton.setText(scoreSavedGeneration == view.generation()
-                ? "Skor P1 tersimpan"
-                : "Coba simpan skor P1 lagi");
+                ? "Skor " + currentPuzzleTag + " tersimpan"
+                : "Coba simpan skor " + currentPuzzleTag + " lagi");
 
         runButton.setDisabled(!view.canRun());
         stopButton.setDisabled(!view.canStop());
@@ -1137,11 +1160,11 @@ public final class HabitatUi implements Disposable {
                 int stars = view.puzzle().efficiencyStars(totalActs);
                 String rating = "Efisiensi " + stars + "/3" + (stars == 3 ? " (optimal)"
                     : ", optimal " + view.puzzle().referenceActions() + " aksi");
-                hint = "Pencapaian sesi tercatat. " + rating + "."
-                    + (view.puzzle() == PuzzleDefinition.ONE ? " Skor P1 dikirim otomatis jika kamu sudah login." : "");
+                hint = "Pencapaian sesi tercatat. " + rating + ". Skor " + currentPuzzleTag + " dikirim otomatis jika kamu sudah login.";
                 if (watering) {
                     title = "Sukses! " + view.scenariosPassed() + "/" + view.scenarioCount() + " skenario lulus.";
-                    hint = "Total " + view.totalActions() + " aksi dan " + view.totalWaterUsed() + " air. " + rating + ".";
+                    hint = "Total " + view.totalActions() + " aksi dan " + view.totalWaterUsed() + " air. " + rating
+                        + ". Skor " + currentPuzzleTag + " dikirim otomatis jika kamu sudah login.";
                 }
             }
             case INCOMPLETE -> {

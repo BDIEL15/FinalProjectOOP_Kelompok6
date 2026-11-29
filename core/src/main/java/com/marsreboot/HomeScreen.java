@@ -21,6 +21,7 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.marsreboot.habitat.HabitatUi;
 import com.marsreboot.habitat.ScoreBackendClient;
+import com.marsreboot.runtime.PuzzleDefinition;
 import java.util.List;
 
 /** Halaman awal untuk masuk, memilih setelan, atau memulai permainan. */
@@ -38,8 +39,10 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
     private final TextField usernameField;
     private final TextField passwordField;
     private final Label statusLabel;
+    private final Label boardTitleLabel;
     private final Label boardStatusLabel;
     private final Table leaderboardRows = new Table();
+    private PuzzleDefinition selectedBoardPuzzle = PuzzleDefinition.ONE;
     private final TextButton loginButton;
     private final TextButton registerButton;
     private final TextButton logoutButton;
@@ -81,6 +84,7 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
 
         statusLabel = label("Masuk untuk menyimpan skor. Kamu juga bisa bermain sebagai tamu.", MUTED, bodyFont);
         statusLabel.setWrap(true);
+        boardTitleLabel = label("PAPAN SKOR P1", CYAN, bodyFont);
         boardStatusLabel = label("Tekan Muat Skor untuk melihat pemain teratas.", MUTED, bodyFont);
         boardStatusLabel.setWrap(true);
 
@@ -185,18 +189,31 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
     private Table makeLeaderboardCard() {
         Table card = card();
         Table titleRow = new Table();
-        titleRow.add(label("PAPAN SKOR P1", CYAN, bodyFont)).growX().left();
+        titleRow.add(boardTitleLabel).growX().left();
         TextButton refreshButton = button("Muat Skor", false);
         refreshButton.addListener(onClick(this::loadLeaderboard));
         titleRow.add(refreshButton).height(32f).right();
         card.add(titleRow).growX().row();
+
+        Table puzzleTabs = new Table();
+        for (PuzzleDefinition puzzle : PuzzleDefinition.values()) {
+            TextButton tab = button("P" + puzzle.number(), false);
+            tab.addListener(onClick(() -> {
+                selectedBoardPuzzle = puzzle;
+                boardTitleLabel.setText("PAPAN SKOR P" + puzzle.number());
+                loadLeaderboard();
+            }));
+            puzzleTabs.add(tab).growX().height(28f).padRight(4f);
+        }
+        card.add(puzzleTabs).growX().padTop(8f).row();
+
         card.add(label("10 skor terbaik • jumlah aksi paling sedikit menang", MUTED, bodyFont))
-                .growX().left().padTop(8f).padBottom(10f).row();
+                .growX().left().padTop(6f).padBottom(8f).row();
 
         leaderboardRows.add(boardStatusLabel).growX().minWidth(0).left().pad(8f).row();
         ScrollPane list = new ScrollPane(leaderboardRows, skin);
         list.setFadeScrollBars(false);
-        card.add(list).grow().minHeight(210f);
+        card.add(list).grow().minHeight(180f);
         return card;
     }
 
@@ -215,7 +232,7 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
             statusLabel.setText("Berhasil masuk sebagai " + scoreBackend.getUsername() + ".");
             refreshAccountButtons();
         } catch (Exception error) {
-            statusLabel.setText("Gagal masuk: " + error.getMessage());
+            statusLabel.setText("Gagal masuk: " + ScoreBackendClient.errorMessage(error));
         }
     }
 
@@ -232,7 +249,7 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
             scoreBackend.register(username, password);
             statusLabel.setText("Akun berhasil dibuat. Sekarang tekan Masuk.");
         } catch (Exception error) {
-            statusLabel.setText("Gagal daftar: " + error.getMessage());
+            statusLabel.setText("Gagal daftar: " + ScoreBackendClient.errorMessage(error));
         }
     }
 
@@ -242,17 +259,18 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
             statusLabel.setText("Kamu sudah keluar dari akun.");
             refreshAccountButtons();
         } catch (Exception error) {
-            statusLabel.setText("Gagal keluar: " + error.getMessage());
+            statusLabel.setText("Gagal keluar: " + ScoreBackendClient.errorMessage(error));
         }
     }
 
     private void loadLeaderboard() {
+        String puzzleTag = "P" + selectedBoardPuzzle.number();
         try {
-            List<String> rows = scoreBackend.getLeaderboard();
+            List<String> rows = scoreBackend.getLeaderboard(selectedBoardPuzzle);
             leaderboardRows.clearChildren();
 
             if (rows.isEmpty()) {
-                leaderboardRows.add(label("Belum ada skor P1 tersimpan.", MUTED, bodyFont))
+                leaderboardRows.add(label("Belum ada skor " + puzzleTag + " tersimpan.", MUTED, bodyFont))
                         .growX().left().pad(8f);
                 return;
             }
@@ -262,7 +280,7 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
                 leaderboardRows.add(scoreRow).growX().left().pad(8f).row();
             }
         } catch (Exception error) {
-            boardStatusLabel.setText("Papan skor belum bisa dimuat: " + error.getMessage());
+            boardStatusLabel.setText("Papan skor " + puzzleTag + " belum bisa dimuat: " + ScoreBackendClient.errorMessage(error));
             leaderboardRows.clearChildren();
             leaderboardRows.add(boardStatusLabel).growX().minWidth(0).left().pad(8f);
         }
