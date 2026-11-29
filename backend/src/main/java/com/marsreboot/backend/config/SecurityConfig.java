@@ -94,9 +94,9 @@ public class SecurityConfig {
             .logout(c -> c.disable())
             .requestCache(c -> c.disable())
 
-            // Pendaftaran dan login terbuka; endpoint API lain perlu sesi login.
+            // Pendaftaran, login, leaderboard, dan cek kesehatan server terbuka; endpoint lain perlu sesi login.
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/api/csrf", "/api/auth/register", "/api/auth/login", "/api/scores/leaderboard").permitAll()
+                .requestMatchers("/api/health", "/api/csrf", "/api/auth/register", "/api/auth/login", "/api/scores/leaderboard").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll()
             )

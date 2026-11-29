@@ -132,6 +132,12 @@ public class AuthController {
         }
     }
 
+    /** Endpoint ringan untuk mengecek server online (dipakai layanan cloud & browser). */
+    @GetMapping("/health")
+    public java.util.Map<String, String> health() {
+        return java.util.Map.of("status", "ok");
+    }
+
     /** Memberikan token untuk permintaan yang mengubah data. */
     @GetMapping("/csrf")
     public CsrfView csrf(CsrfToken token) {

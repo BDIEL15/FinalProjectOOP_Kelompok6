@@ -12,16 +12,20 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Menghubungkan game ke API akun dan skor di komputer lokal. */
+/** Menghubungkan game ke API akun dan skor (lokal maupun server online). */
 public class ScoreBackendClient {
 
-    private static final String SERVER = "http://127.0.0.1:8081";
+    private static final String DEFAULT_SERVER = "http://127.0.0.1:8081";
 
+    private final String serverUrl;
     private final HttpClient httpClient;
     private final JsonReader jsonReader = new JsonReader();
     private final Json json = new Json();
@@ -31,6 +35,12 @@ public class ScoreBackendClient {
     private String username;
 
     public ScoreBackendClient() {
+        this(resolveServerUrl());
+    }
+
+    public ScoreBackendClient(String serverUrl) {
+        this.serverUrl = normalizeServerUrl(serverUrl);
+
         // Backend meminta JSON standar dengan nama field dalam tanda kutip.
         json.setOutputType(JsonWriter.OutputType.json);
 
@@ -39,8 +49,82 @@ public class ScoreBackendClient {
 
         httpClient = HttpClient.newBuilder()
                 .cookieHandler(cookies)
-                .connectTimeout(Duration.ofSeconds(2))
+                .connectTimeout(Duration.ofSeconds(10))
                 .build();
+    }
+
+    public String getServerUrl() {
+        return serverUrl;
+    }
+
+    /**
+     * Urutan pencarian alamat server:
+     * 1. JVM property (-Dmars.backendUrl=https://...)
+     * 2. Environment variable (MARS_BACKEND_URL)
+     * 3. File opsional backend-url.txt (di folder game / assets)
+     * 4. Default lokal http://127.0.0.1:8081
+     */
+    static String resolveServerUrl() {
+        String configured = firstNonBlank(
+                System.getProperty("mars.backendUrl"),
+                System.getenv("MARS_BACKEND_URL"),
+                readUrlFile(Path.of("backend-url.txt")),
+                readUrlFile(Path.of("assets", "backend-url.txt")),
+                readUrlResource("/backend-url.txt")
+        );
+        return normalizeServerUrl(configured == null ? DEFAULT_SERVER : configured);
+    }
+
+    private static String firstNonBlank(String... candidates) {
+        for (String value : candidates) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
+    }
+
+    private static String readUrlFile(Path file) {
+        try {
+            if (!Files.isRegularFile(file)) {
+                return null;
+            }
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                    return trimmed;
+                }
+            }
+        } catch (IOException ignored) {
+            // File opsional tidak terbaca -> lanjut ke fallback berikutnya.
+        }
+        return null;
+    }
+
+    private static String readUrlResource(String resourcePath) {
+        try (var stream = ScoreBackendClient.class.getResourceAsStream(resourcePath)) {
+            if (stream == null) {
+                return null;
+            }
+            String content = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            for (String line : content.split("\\R")) {
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                    return trimmed;
+                }
+            }
+        } catch (IOException ignored) {
+            // Resource opsional tidak terbaca -> lanjut ke fallback berikutnya.
+        }
+        return null;
+    }
+
+    private static String normalizeServerUrl(String url) {
+        String clean = (url == null || url.isBlank()) ? DEFAULT_SERVER : url.trim();
+        while (clean.endsWith("/")) {
+            clean = clean.substring(0, clean.length() - 1);
+        }
+        return clean;
     }
 
     public String getUsername() {
@@ -124,8 +208,8 @@ public class ScoreBackendClient {
     private String send(String method, String path, String jsonBody)
             throws IOException, InterruptedException {
         HttpRequest.Builder request = HttpRequest.newBuilder()
-                .uri(URI.create(SERVER + path))
-                .timeout(Duration.ofSeconds(4));
+                .uri(URI.create(serverUrl + path))
+                .timeout(Duration.ofSeconds(15));
 
         if ("GET".equals(method)) {
             request.GET();

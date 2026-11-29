@@ -7,13 +7,14 @@ Modul backend Spring Boot untuk akun dan skor, dihubungkan ke game desktop. Papa
 Dari folder utama repository di PowerShell, jalankan perintah ini:
 
 ```powershell
-.\backend\gradlew.bat bootRun
+.\backend\gradlew.bat -p backend bootRun
 ```
 
 Modul ini membutuhkan JDK 21, berjalan di `127.0.0.1:8081`, dan menyimpan data H2 lokal di `backend/data`.
 
 ## Endpoint yang tersedia
 
+- `GET /api/health` mengecek apakah server sedang aktif (`{"status":"ok"}`).
 - `GET /api/csrf` memberikan nama header dan token CSRF.
 - `POST /api/auth/register` mendaftarkan akun dengan kata sandi yang disimpan sebagai hash BCrypt.
 - `POST /api/auth/login` membuat sesi pengguna.
@@ -88,4 +89,26 @@ Nama pengguna dipangkas, dijadikan huruf kecil, dan dibatasi 3–32 karakter ber
 
 Pengiriman skor menggunakan `submissionId` UUID. Mengirim ID dan isi yang sama lagi tidak membuat catatan duplikat; memakai ID yang sama untuk skor berbeda ditolak. Skor terbaik sementara memakai angka terkecil untuk puzzle dan versi aturan yang sama. Kelompok perlu mengonfirmasi arti dan aturan skor ini. Backend menyimpan skor yang dikirim klien, tetapi belum membuktikan bahwa puzzle benar-benar diselesaikan.
 
-Ini masih dasar untuk pengembangan lokal. Konfigurasi produksi seperti migrasi database, TLS, pembatasan percobaan, dan pemulihan kata sandi belum tersedia.
+Ini masih dasar untuk pengembangan lokal maupun demo online. Konfigurasi produksi seperti migrasi database, pembatasan percobaan, dan pemulihan kata sandi belum tersedia.
+
+## Deploy online gratis (agar papan skor bisa dipakai antar komputer)
+
+Backend sudah disiapkan dengan `backend/Dockerfile`, dukungan driver **PostgreSQL**, dan konfigurasi environment variable di `application.yml`. Saat dijalankan lokal di laptop tetap otomatis memakai H2 (`127.0.0.1:8081`).
+
+### Langkah singkat (contoh: Render + Neon PostgreSQL)
+
+1. **Buat database PostgreSQL gratis** (misalnya di [Neon](https://neon.tech) atau PostgreSQL bawaan Railway) lalu ambil `host`, `database`, `username`, dan `password`.
+2. **Buat Web Service di Render** (atau Railway / Koyeb) yang terhubung ke repository GitHub ini:
+   - **Root Directory:** `backend`
+   - **Runtime / Environment:** `Docker` (akan otomatis memakai `backend/Dockerfile`)
+   - **Health Check Path:** `/api/health`
+3. **Isi Environment Variables** di dashboard cloud:
+   - `SPRING_DATASOURCE_URL` = `jdbc:postgresql://<HOST>/<DB_NAME>?sslmode=require`
+   - `SPRING_DATASOURCE_USERNAME` = `<USERNAME_DB>`
+   - `SPRING_DATASOURCE_PASSWORD` = `<PASSWORD_DB>`
+   - *(Opsional — sudah otomatis di `Dockerfile`: `SERVER_ADDRESS=0.0.0.0`, `COOKIE_SECURE=true`, dan `PORT` diisi otomatis oleh cloud).*
+4. Setelah status **Live**, buka `https://<alamat-backend-kamu>/api/health` di browser — harus muncul `{"status":"ok"}`.
+5. **Sambungkan ke game desktop (`ScoreBackendClient`):**
+   - Cara termudah (termasuk untuk paket ZIP itch.io): buat file `assets/backend-url.txt` (atau `backend-url.txt` di sebelah JAR/run.bat) berisi satu baris URL backend, misalnya `https://mars-reboot-backend.onrender.com`.
+   - Alternatif saat menjalankan lewat terminal/IntelliJ: tambahkan `-Dmars.backendUrl=https://mars-reboot-backend.onrender.com` atau environment variable `MARS_BACKEND_URL`.
+   - Jika tidak diisi, game otomatis kembali ke server lokal `http://127.0.0.1:8081`.
