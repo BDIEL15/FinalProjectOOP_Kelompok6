@@ -90,6 +90,7 @@ public final class TitleScreen extends ScreenAdapter {
     private void start() {
         if (started) return;
         started = true;
+        com.marsreboot.habitat.SoundBank.play(com.marsreboot.habitat.SoundBank.Sfx.CLICK);
         onStart.run();
     }
 

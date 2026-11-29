@@ -56,6 +56,7 @@ public final class ExitConfirmationDialog extends Dialog {
 
     @Override
     protected void result(Object result) {
+        com.marsreboot.habitat.SoundBank.play(com.marsreboot.habitat.SoundBank.Sfx.CLICK);
         if (Boolean.TRUE.equals(result)) {
             Gdx.app.exit();
         }

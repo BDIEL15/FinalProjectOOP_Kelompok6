@@ -1,7 +1,7 @@
 {
-  "status": "crisp_2x_pixel_art_outpost_v4",
-  "artDirection": "MewnBase x The Martian x Pathway (2x Nearest-Neighbor Crisp Pixel Art 2D Top-Down 3/4, TextureFilter.Nearest)",
-  "origin": "Generated procedurally by MarsReboot project (zero third-party assets)",
+  "status": "retro_8bit_starwars_tatooine_v6",
+  "artDirection": "Crisp 8-bit/16-bit Retro Star Wars Tatooine Outpost Pixel Art (strict 2x integer nearest-neighbor grid, 24-color desert sunset & Rebel durasteel palette)",
+  "origin": "Hand-crafted 2x pixel-grid Star Wars desert outpost sprites (buildings, Bio-Dome, Moisture Vaporator, Holo Panel, Solar Array, Soil, Walkways, Crops) paired with user-selected custom Astronaut EVA sprite sheet and custom Rover from FinPro_OOP_-_Assets.zip",
   "license": "Project-owned internal assets",
   "assets": [
     {"path": "habitat/mars_soil_0.png", "width": 64, "height": 64, "worldBounds": "64x64 world tile", "role": "Martian regolith crisp pixel variant 0"},
@@ -15,6 +15,12 @@
     {"path": "habitat/mars_rock_a.png", "width": 44, "height": 36, "worldBounds": "44x36 world prop", "role": "Faceted Mars boulder A with Pathway pixel shadow"},
     {"path": "habitat/mars_rock_b.png", "width": 36, "height": 28, "worldBounds": "36x28 world prop", "role": "Faceted Mars boulder B with Pathway pixel shadow"},
     {"path": "habitat/cargo_crate.png", "width": 32, "height": 32, "worldBounds": "32x32 world prop", "role": "Pressurized pixel EVA supply crate"},
+    {"path": "habitat/vaporator.png", "width": 48, "height": 80, "worldBounds": "48x80 world prop", "role": "8-bit Tatooine moisture vaporator spire"},
+    {"path": "habitat/radar_dish.png", "width": 64, "height": 64, "worldBounds": "64x64 world prop", "role": "8-bit Rebel outpost comms radar dish"},
+    {"path": "habitat/hazard_barrier.png", "width": 64, "height": 28, "worldBounds": "64x28 world prop", "role": "8-bit Rebel orange/black safety barrier"},
+    {"path": "habitat/beacon_post.png", "width": 24, "height": 48, "worldBounds": "24x48 world prop", "role": "8-bit glowing cyan outpost lantern post"},
+    {"path": "habitat/desert_scrub.png", "width": 36, "height": 28, "worldBounds": "36x28 world prop", "role": "8-bit Martian crimson crystal & desert scrub"},
+    {"path": "habitat/fuel_barrel.png", "width": 28, "height": 36, "worldBounds": "28x36 world prop", "role": "8-bit pressurized coolant & fuel barrel"},
     {"path": "habitat/walkway_h.png", "width": 64, "height": 40, "worldBounds": "64x40 world walkway", "role": "Horizontal grated metal pixel catwalk"},
     {"path": "habitat/walkway_v.png", "width": 44, "height": 64, "worldBounds": "44x64 world walkway", "role": "Vertical grated metal pixel catwalk"},
     {"path": "habitat/hab_airlock.png", "width": 288, "height": 224, "worldBounds": "190x140 world HAB_AIRLOCK", "role": "MewnBase-style octagonal pixel Hab Airlock dome"},
@@ -33,6 +39,7 @@
     {"path": "habitat/hydro_garden_restored.png", "width": 360, "height": 200, "worldBounds": "legacy 360x200 reference", "role": "Retained baseline restored sprite"},
     {"path": "habitat/mars_rover.png", "width": 72, "height": 64, "worldBounds": "52x46 rotated world unit inside Bio-Dome", "role": "2x Crisp pixel East-facing interactive Mars Rover with cyan optical scanner"},
     {"path": "habitat/astronaut_eva_sheet.png", "width": 192, "height": 224, "worldBounds": "28x32 world collider (4x4 frames of 48x56)", "role": "4-direction EVA astronaut crisp pixel walk & idle sprite sheet"},
+    {"path": "habitat/astronaut_emotes_sheet.png", "width": 256, "height": 224, "worldBounds": "28x32 world collider (4x4 frames of 64x56)", "role": "4-emote EVA astronaut crisp pixel sprite sheet (Yeyyy, Menunjuk, Pusing, Tepar)"},
     {"path": "habitat/astronaut_eva.png", "width": 48, "height": 56, "worldBounds": "28x32 world collider", "role": "EVA astronaut default facing crisp pixel frame"},
     {"path": "habitat/light_glow.png", "width": 128, "height": 128, "worldBounds": "radial 2D additive glow (Linear)", "role": "Smooth radial point light map for Pathway-style 2D ambient lighting"}
   ],

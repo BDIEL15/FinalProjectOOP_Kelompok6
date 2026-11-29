@@ -32,8 +32,8 @@ import java.util.Map;
  *   strictly reading deterministic snapshots from RunCoordinator.View
  */
 public final class HabitatRenderer implements Disposable {
-    private static final Color COL_CANYON_OUTER = Color.valueOf("2E1109");
-    private static final Color COL_CANYON_RIM = Color.valueOf("9C472B");
+    private static final Color COL_CANYON_OUTER = Color.valueOf("361214");
+    private static final Color COL_CANYON_RIM = Color.valueOf("96392B");
     private static final Color COL_PIPE_DARK = Color.valueOf("111A24");
     private static final Color COL_PIPE_HI = Color.valueOf("475569");
     private static final Color COL_PIPE_OFF = Color.valueOf("334155");
@@ -67,6 +67,12 @@ public final class HabitatRenderer implements Disposable {
     private final Texture cargoCrate;
     private final Texture walkwayH;
     private final Texture walkwayV;
+    private final Texture vaporatorTexture;
+    private final Texture radarDishTexture;
+    private final Texture hazardBarrierTexture;
+    private final Texture beaconPostTexture;
+    private final Texture desertScrubTexture;
+    private final Texture fuelBarrelTexture;
 
     private final Texture habAirlockTexture;
     private final Texture solarDustyTexture;
@@ -81,6 +87,7 @@ public final class HabitatRenderer implements Disposable {
     private final Texture roverTexture;
     private final TextureRegion roverRegion;
     private final TextureRegion[][] astronautFrames;
+    private final TextureRegion[][] emoteFrames;
     private final TextureRegion[] cropFrames; // 0:RIPE, 1:YOUNG, 2:EMPTY
     private final Texture lightGlowTexture;
 
@@ -93,11 +100,15 @@ public final class HabitatRenderer implements Disposable {
     private float animTime;
     private int astroDir = 0; // 0:Down, 1:Up, 2:Left, 3:Right
     private float walkTimer = 0f;
+    private float footstepTimer = 0f;
     private float dustSpawnTimer = 0f;
+    private float emoteParticleTimer = 0f;
 
     // Smooth Rover presentation state
     private long trackedGeneration = -1;
     private String trackedScenario = "";
+    private int prevRoverCellX = -1;
+    private int prevRoverCellY = -1;
     private float visualRoverCellX;
     private float visualRoverCellY;
     private float visualRoverAngleDeg = 0f;
@@ -121,6 +132,12 @@ public final class HabitatRenderer implements Disposable {
         cargoCrate = loadPixel("habitat/cargo_crate.png", 32, 32, Color.valueOf("334155"));
         walkwayH = loadPixel("habitat/walkway_h.png", 64, 40, Color.valueOf("273549"));
         walkwayV = loadPixel("habitat/walkway_v.png", 44, 64, Color.valueOf("273549"));
+        vaporatorTexture = loadPixel("habitat/vaporator.png", 48, 80, Color.valueOf("D4CFC4"));
+        radarDishTexture = loadPixel("habitat/radar_dish.png", 64, 64, Color.valueOf("D4CFC4"));
+        hazardBarrierTexture = loadPixel("habitat/hazard_barrier.png", 64, 28, COL_AMBER);
+        beaconPostTexture = loadPixel("habitat/beacon_post.png", 24, 48, COL_CYAN);
+        desertScrubTexture = loadPixel("habitat/desert_scrub.png", 36, 28, Color.valueOf("E43B44"));
+        fuelBarrelTexture = loadPixel("habitat/fuel_barrel.png", 28, 36, Color.valueOf("F27D32"));
 
         habAirlockTexture = loadPixel("habitat/hab_airlock.png", 288, 224, Color.valueOf("CBD5E1"));
         solarDustyTexture = loadPixel("habitat/solar_array_dusty.png", 176, 88, Color.valueOf("78350F"));
@@ -138,6 +155,9 @@ public final class HabitatRenderer implements Disposable {
 
         Texture astroSheet = loadPixel("habitat/astronaut_eva_sheet.png", 192, 224, COL_TEXT_MAIN);
         astronautFrames = TextureRegion.split(astroSheet, 48, 56);
+
+        Texture emoteSheet = loadPixel("habitat/astronaut_emotes_sheet.png", 256, 224, COL_TEXT_MAIN);
+        emoteFrames = TextureRegion.split(emoteSheet, 64, 56);
 
         Texture cropSheet = loadPixel("habitat/hydro_crops.png", 192, 64, COL_EMERALD);
         cropFrames = TextureRegion.split(cropSheet, 64, 64)[0];
@@ -171,6 +191,19 @@ public final class HabitatRenderer implements Disposable {
         boolean panelHovered,
         FollowCamera camera
     ) {
+        draw(world, viewport, puzzle, delta, roverHovered, panelHovered, false, camera);
+    }
+
+    public void draw(
+        HabitatWorld world,
+        Viewport viewport,
+        RunCoordinator.View puzzle,
+        float delta,
+        boolean roverHovered,
+        boolean panelHovered,
+        boolean playerHovered,
+        FollowCamera camera
+    ) {
         viewport.apply();
         boolean restored = HabitatUi.isOutpostRestored();
         boolean reducedMotion = HabitatUi.isReducedMotion();
@@ -202,9 +235,13 @@ public final class HabitatRenderer implements Disposable {
             int drawH = Math.min(64, floorTop - gy);
             for (int gx = (int) HabitatWorld.FLOOR.x(); gx < floorRight; gx += 64) {
                 int drawW = Math.min(64, floorRight - gx);
+                int hash = Math.floorMod((gx / 64) * 31337 ^ (gy / 64) * 97531, 4);
+                float shade = 0.96f + hash * 0.02f;
+                batch.setColor(shade, shade * 0.99f, shade * 0.98f, 1f);
                 batch.draw(floorTile, gx, gy, drawW, drawH);
             }
         }
+        batch.setColor(Color.WHITE);
 
         // Crisp 2x Pixel Craters around perimeter & courtyard dunes
         batch.draw(craterLg, 92, 110, 96, 56);
@@ -301,8 +338,53 @@ public final class HabitatRenderer implements Disposable {
         batch.draw(rockA, 780, 740, 44, 36);
         batch.draw(rockB, 1440, 290, 36, 28);
         batch.draw(rockA, 920, 810, 44, 36);
+        batch.draw(rockA, 110, 250, 44, 36);
+        batch.draw(rockB, 645, 210, 36, 28);
+        batch.draw(rockA, 1140, 185, 44, 36);
+        batch.draw(rockB, 1510, 520, 36, 28);
+        batch.draw(rockB, 715, 825, 36, 28);
+        batch.draw(rockA, 1085, 820, 44, 36);
+
+        // Alien desert scrub & crimson crystal clusters
+        batch.draw(desertScrubTexture, 150, 210, 36, 28);
+        batch.draw(desertScrubTexture, 420, 190, 36, 28);
+        batch.draw(desertScrubTexture, 610, 175, 36, 28);
+        batch.draw(desertScrubTexture, 895, 185, 36, 28);
+        batch.draw(desertScrubTexture, 1210, 170, 36, 28);
+        batch.draw(desertScrubTexture, 1475, 425, 36, 28);
+        batch.draw(desertScrubTexture, 970, 845, 36, 28);
+        batch.draw(desertScrubTexture, 580, 855, 36, 28);
+        batch.draw(desertScrubTexture, 260, 885, 36, 28);
+
+        // Tatooine Moisture Vaporators & Rebel Comms Radar Dishes
+        batch.draw(vaporatorTexture, 95, 845, 48, 80);
+        batch.draw(vaporatorTexture, 455, 865, 48, 80);
+        batch.draw(vaporatorTexture, 1225, 820, 48, 80);
+        batch.draw(vaporatorTexture, 1515, 200, 48, 80);
+        batch.draw(radarDishTexture, 390, 795, 64, 64);
+        batch.draw(radarDishTexture, 1305, 785, 64, 64);
+
+        // Safety barriers & outpost path beacon posts
+        batch.draw(hazardBarrierTexture, 750, 390, 64, 28);
+        batch.draw(hazardBarrierTexture, 750, 500, 64, 28);
+        batch.draw(hazardBarrierTexture, 1360, 725, 64, 28);
+        batch.draw(hazardBarrierTexture, 1485, 725, 64, 28);
+        batch.draw(beaconPostTexture, 255, 360, 24, 48);
+        batch.draw(beaconPostTexture, 495, 640, 24, 48);
+        batch.draw(beaconPostTexture, 815, 488, 24, 48);
+        batch.draw(beaconPostTexture, 1170, 680, 24, 48);
+        batch.draw(beaconPostTexture, 1360, 825, 24, 48);
+
+        // Cargo crates & pressurized coolant barrels clustered around outpost structures
         batch.draw(cargoCrate, 315, 485, 32, 32);
         batch.draw(cargoCrate, 350, 492, 32, 32);
+        batch.draw(cargoCrate, 1335, 845, 32, 32);
+        batch.draw(cargoCrate, 1538, 830, 32, 32);
+        batch.draw(fuelBarrelTexture, 315, 528, 28, 36);
+        batch.draw(fuelBarrelTexture, 348, 532, 28, 36);
+        batch.draw(fuelBarrelTexture, 120, 425, 28, 36);
+        batch.draw(fuelBarrelTexture, 1535, 790, 28, 36);
+        batch.draw(fuelBarrelTexture, 1562, 785, 28, 36);
 
         batch.draw(habAirlockTexture, HabitatWorld.HAB_AIRLOCK.x(), HabitatWorld.HAB_AIRLOCK.y(),
             HabitatWorld.HAB_AIRLOCK.width(), HabitatWorld.HAB_AIRLOCK.height());
@@ -329,16 +411,28 @@ public final class HabitatRenderer implements Disposable {
         float domeH = HabitatWorld.GARDEN.height() + 190f; // 390
         batch.draw(bioDomeLit ? bioDomeDeckOnTexture : bioDomeDeckOffTexture, domeX, domeY, domeW, domeH);
 
-        // Pixel Dust Trail + Astronaut EVA Sprite (48x56 frames)
+        // Pixel Dust Trail + Astronaut EVA Sprite (48x56 walk/idle or 64x56 emote)
         batch.end();
         drawParticles();
         batch.begin();
         batch.setColor(Color.WHITE);
-        int frameIdx = world.currentSpeed() > 12f ? ((int) (walkTimer * 9f) % 4) : 0;
-        TextureRegion astroRegion = astronautFrames[astroDir][frameIdx];
         float drawAX = world.x() - 6f;
         float drawAY = world.y() - 4f;
-        batch.draw(astroRegion, drawAX, drawAY, HabitatWorld.PLAYER_WIDTH + 12f, HabitatWorld.PLAYER_HEIGHT + 12f);
+        float baseW = HabitatWorld.PLAYER_WIDTH + 12f;
+        float baseH = HabitatWorld.PLAYER_HEIGHT + 12f;
+        HabitatWorld.Emote activeEmote = world.activeEmote();
+        if (activeEmote != null) {
+            int emoteRow = Math.min(activeEmote.ordinal(), emoteFrames.length - 1);
+            int emoteFrame = computeEmoteFrame(activeEmote, world.emoteElapsed(), reducedMotion);
+            TextureRegion emoteRegion = emoteFrames[emoteRow][emoteFrame];
+            float emoteW = baseW * (64f / 48f);
+            float emoteDrawX = drawAX - (emoteW - baseW) * 0.5f;
+            batch.draw(emoteRegion, emoteDrawX, drawAY, emoteW, baseH);
+        } else {
+            int frameIdx = world.currentSpeed() > 12f ? ((int) (walkTimer * 9f) % 4) : 0;
+            TextureRegion astroRegion = astronautFrames[astroDir][frameIdx];
+            batch.draw(astroRegion, drawAX, drawAY, baseW, baseH);
+        }
 
         // Geodesic Glass Rim Overlay
         batch.setColor(1f, 1f, 1f, 0.72f);
@@ -350,19 +444,27 @@ public final class HabitatRenderer implements Disposable {
         batch.setBlendFunctionSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE, GL20.GL_ZERO, GL20.GL_ONE);
         batch.begin();
         drawRadialGlow(batch, HabitatWorld.HAB_AIRLOCK.centerX(), HabitatWorld.HAB_AIRLOCK.centerY(),
-            260, 200, restored ? COL_EMERALD : COL_AMBER, 0.24f * pulse);
+            240, 185, restored ? COL_EMERALD : COL_CYAN, 0.16f * pulse);
         drawRadialGlow(batch, HabitatWorld.Facility.PANEL.bounds.centerX(), HabitatWorld.Facility.PANEL.bounds.centerY(),
-            210, 150, COL_CYAN, (nearby == HabitatWorld.Facility.PANEL || panelHovered ? 0.48f : 0.22f) * pulse);
+            190, 140, COL_CYAN, (nearby == HabitatWorld.Facility.PANEL || panelHovered ? 0.36f : 0.16f) * pulse);
 
         boolean p1Active = puzzle.status() == RunCoordinator.Status.PREPARING
             || puzzle.status() == RunCoordinator.Status.RUNNING
             || puzzle.status() == RunCoordinator.Status.REPLAYING;
         Color domeGlowCol = bioDomeLit ? COL_EMERALD : (p1Active ? COL_CYAN : COL_AMBER);
         drawRadialGlow(batch, HabitatWorld.GARDEN.centerX(), HabitatWorld.GARDEN.centerY(),
-            520, 360, domeGlowCol, (bioDomeLit ? 0.34f : (p1Active ? 0.26f : 0.16f)) * pulse);
+            480, 330, domeGlowCol, (bioDomeLit ? 0.24f : (p1Active ? 0.20f : 0.12f)) * pulse);
 
         drawRadialGlow(batch, world.x() + HabitatWorld.PLAYER_WIDTH * 0.5f,
-            world.y() + HabitatWorld.PLAYER_HEIGHT * 0.5f, 110, 110, COL_CYAN, 0.18f);
+            world.y() + HabitatWorld.PLAYER_HEIGHT * 0.5f, 96, 96, COL_CYAN, 0.12f);
+
+        // Subtle outpost beacon lantern glows
+        float beaconAlpha = 0.14f * pulse;
+        drawRadialGlow(batch, 267, 398, 76, 76, COL_CYAN, beaconAlpha);
+        drawRadialGlow(batch, 507, 678, 76, 76, COL_CYAN, beaconAlpha);
+        drawRadialGlow(batch, 827, 526, 76, 76, COL_CYAN, beaconAlpha);
+        drawRadialGlow(batch, 1182, 718, 76, 76, COL_CYAN, beaconAlpha);
+        drawRadialGlow(batch, 1372, 863, 76, 76, COL_CYAN, beaconAlpha);
         batch.end();
         batch.setColor(Color.WHITE);
         batch.setBlendFunctionSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, GL20.GL_ONE, GL20.GL_ONE);
@@ -375,6 +477,9 @@ public final class HabitatRenderer implements Disposable {
         }
         if (nearby == HabitatWorld.Facility.ROVER) {
             drawPixelCornerBrackets(HabitatWorld.GARDEN, COL_CYAN, 8f, 22f, 3f, 0.72f * pulse);
+        }
+        if (playerHovered && world.mode() == HabitatWorld.Mode.EXPLORING) {
+            drawPixelCornerBrackets(world.playerBounds(), COL_CYAN, 6f, 8f, 2.5f, 0.92f);
         }
 
         if (!reducedMotion) {
@@ -398,6 +503,13 @@ public final class HabitatRenderer implements Disposable {
             drawWorldBadge("[E] / Klik Panel Telemetri",
                 HabitatWorld.Facility.PANEL.bounds.centerX(),
                 HabitatWorld.Facility.PANEL.bounds.top() + 18f,
+                COL_CYAN, COL_CYAN, true);
+        }
+
+        if (playerHovered && world.mode() == HabitatWorld.Mode.EXPLORING && !world.isEmoting()) {
+            drawWorldBadge("Klik untuk Emote",
+                world.x() + HabitatWorld.PLAYER_WIDTH * 0.5f,
+                world.y() + HabitatWorld.PLAYER_HEIGHT + 22f,
                 COL_CYAN, COL_CYAN, true);
         }
 
@@ -633,6 +745,11 @@ public final class HabitatRenderer implements Disposable {
         if (speed > 14f) {
             float speedFactor = Math.min(1.2f, speed / HabitatWorld.SPEED);
             walkTimer += dt * speedFactor;
+            footstepTimer -= dt * speedFactor;
+            if (footstepTimer <= 0f) {
+                footstepTimer = 0.34f;
+                SoundBank.playVaried(SoundBank.Sfx.FOOTSTEP, 0.12f);
+            }
             float fx = world.vx();
             float fy = world.vy();
             if (Math.abs(fx) >= Math.abs(fy)) {
@@ -657,8 +774,44 @@ public final class HabitatRenderer implements Disposable {
             }
         } else {
             walkTimer = 0f;
+            footstepTimer = 0.08f;
             dustSpawnTimer = 0f;
         }
+
+        HabitatWorld.Emote emote = world.activeEmote();
+        if (emote != null && !reducedMotion && dt > 0f) {
+            emoteParticleTimer -= dt;
+            if (emoteParticleTimer <= 0f) {
+                emoteParticleTimer = emote == HabitatWorld.Emote.CHEER ? 0.16f : 0.28f;
+                float cx = world.x() + HabitatWorld.PLAYER_WIDTH * 0.5f;
+                float topY = world.y() + HabitatWorld.PLAYER_HEIGHT + 6f;
+                if (emote == HabitatWorld.Emote.CHEER) {
+                    spawnParticle(cx + MathUtils.random(-14f, 14f), topY,
+                        MathUtils.random(-14f, 14f), MathUtils.random(18f, 34f),
+                        0.55f, 4f, MathUtils.randomBoolean() ? COL_AMBER : COL_EMERALD);
+                } else if (emote == HabitatWorld.Emote.WAVE) {
+                    spawnParticle(cx + MathUtils.random(-10f, 12f), topY,
+                        MathUtils.random(-8f, 12f), MathUtils.random(12f, 24f),
+                        0.45f, 3.5f, COL_CYAN);
+                } else if (emote == HabitatWorld.Emote.DIZZY) {
+                    spawnParticle(cx + MathUtils.random(-10f, 10f), topY + 2f,
+                        MathUtils.random(-6f, 6f), MathUtils.random(8f, 16f),
+                        0.50f, 3.5f, Color.valueOf("7DD3FC"));
+                }
+            }
+        } else {
+            emoteParticleTimer = 0f;
+        }
+    }
+
+    private static int computeEmoteFrame(HabitatWorld.Emote emote, float elapsed, boolean reducedMotion) {
+        if (reducedMotion) return emote.iconFrame;
+        return switch (emote) {
+            case CHEER -> ((int) (elapsed * 6.5f)) % 4;
+            case WAVE -> ((int) (elapsed * 4.5f)) % 4;
+            case DIZZY -> ((int) (elapsed * 3.5f)) % 4;
+            case REST -> Math.min(3, (int) (elapsed * 3.2f));
+        };
     }
 
     private void updateRoverPresentation(
@@ -668,8 +821,10 @@ public final class HabitatRenderer implements Disposable {
         FollowCamera camera
     ) {
         var snap = view.snapshot();
-        float targetX = snap.robot().x();
-        float targetY = snap.robot().y();
+        int cellX = snap.robot().x();
+        int cellY = snap.robot().y();
+        float targetX = cellX;
+        float targetY = cellY;
 
         if (trackedGeneration != view.generation() || !trackedScenario.equals(view.scenarioId()) || view.status() == RunCoordinator.Status.READY) {
             boolean freshRun = trackedGeneration != view.generation() || !trackedScenario.equals(view.scenarioId());
@@ -681,6 +836,8 @@ public final class HabitatRenderer implements Disposable {
                 java.util.Arrays.fill(wetFlashTimer, 0f);
                 prevDry.clear();
                 prevDry.addAll(snap.dryCells());
+                prevRoverCellX = cellX;
+                prevRoverCellY = cellY;
                 visualRoverCellX = targetX;
                 visualRoverCellY = targetY;
                 visualRoverAngleDeg = 0f;
@@ -689,6 +846,13 @@ public final class HabitatRenderer implements Disposable {
                 prevCrops.clear();
                 prevCrops.putAll(snap.crops());
             }
+        }
+        if (prevRoverCellX != cellX || prevRoverCellY != cellY) {
+            if (prevRoverCellX >= 0) {
+                SoundBank.playVaried(SoundBank.Sfx.ROVER_MOVE, 0.06f);
+            }
+            prevRoverCellX = cellX;
+            prevRoverCellY = cellY;
         }
 
         float dx = targetX - visualRoverCellX;

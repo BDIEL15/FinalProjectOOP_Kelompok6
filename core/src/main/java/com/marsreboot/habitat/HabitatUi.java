@@ -9,10 +9,13 @@ import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Button;
 import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -34,8 +37,10 @@ import com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.Scaling;
 import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
+import com.badlogic.gdx.utils.viewport.Viewport;
 import com.marsreboot.ExitConfirmationDialog;
 import com.marsreboot.runtime.RunCoordinator;
 import com.marsreboot.runtime.PuzzleDefinition;
@@ -184,6 +189,9 @@ public final class HabitatUi implements Disposable {
     private final Window fieldLogWindow;
     private final Window missionMapWindow;
     private final Window settingsWindow;
+    private final Table emoteMenu;
+    private final Vector3 emoteWorldTmp = new Vector3();
+    private final Vector2 emoteStageTmp = new Vector2();
     private final ExitConfirmationDialog exitDialog;
 
     private final TextButton runButton;
@@ -326,11 +334,11 @@ public final class HabitatUi implements Disposable {
         Table topRightBar = new Table();
         topRightBar.defaults().space(6f);
         TextButton missionBtn = new TextButton("[M] Misi", hudPillBtnStyle);
-        missionBtn.addListener(onAction(() -> toggleAuxOverlay(AuxOverlay.MISSION_MAP)));
+        missionBtn.addListener(onAction(null, () -> toggleAuxOverlay(AuxOverlay.MISSION_MAP)));
         TextButton logBtn = new TextButton("[J] Log", hudPillBtnStyle);
-        logBtn.addListener(onAction(() -> toggleAuxOverlay(AuxOverlay.FIELD_LOG)));
+        logBtn.addListener(onAction(null, () -> toggleAuxOverlay(AuxOverlay.FIELD_LOG)));
         TextButton settingsBtn = new TextButton("[O] Setelan", hudPillBtnStyle);
-        settingsBtn.addListener(onAction(() -> toggleAuxOverlay(AuxOverlay.SETTINGS)));
+        settingsBtn.addListener(onAction(null, () -> toggleAuxOverlay(AuxOverlay.SETTINGS)));
         TextButton exitBtn = new TextButton("Keluar", hudExitButtonStyle);
         exitBtn.addListener(onAction(this::showExitConfirmation));
 
@@ -386,7 +394,7 @@ public final class HabitatUi implements Disposable {
 
         Table inspectBtns = new Table();
         TextButton inspectCloseBtn = new TextButton("Kembali ke Outpost [Esc]", primaryCyanStyle);
-        inspectCloseBtn.addListener(onAction(world::closePanel));
+        inspectCloseBtn.addListener(onAction(null, world::closePanel));
         TextButton inspectGoRoverBtn = new TextButton("Buka Editor Rover", softBtnStyle);
         inspectGoRoverBtn.addListener(onAction(() -> {
             world.closePanel();
@@ -413,7 +421,7 @@ public final class HabitatUi implements Disposable {
         helpToggleBtn.addListener(onAction(() -> setHelpDrawerOpen(!helpDrawerOpen)));
         TextButton termCloseBtn = new TextButton("X", hudPillBtnStyle);
         termCloseBtn.setName("roverTerminalClose");
-        termCloseBtn.addListener(onAction(world::closePanel));
+        termCloseBtn.addListener(onAction(null, world::closePanel));
         terminal.getTitleTable().add(helpToggleBtn).height(24f).padRight(6f);
         terminal.getTitleTable().add(termCloseBtn).width(26f).height(24f).padRight(4f);
 
@@ -495,21 +503,21 @@ public final class HabitatUi implements Disposable {
         actionBar.defaults().height(32f);
         runButton = new TextButton("> Run", primaryEmeraldStyle);
         runButton.setName("runPuzzle");
-        runButton.addListener(onAction(() -> {
+        runButton.addListener(onAction(SoundBank.Sfx.RUN, () -> {
             coordinator.run(editor.getText());
             stage.setKeyboardFocus(editor);
         }));
 
         stopButton = new TextButton("Stop", stopAmberStyle);
         stopButton.setName("stopPuzzle");
-        stopButton.addListener(onAction(() -> {
+        stopButton.addListener(onAction(SoundBank.Sfx.STOP, () -> {
             coordinator.stop();
             stage.setKeyboardFocus(editor);
         }));
 
         resetButton = new TextButton("Reset", softBtnStyle);
         resetButton.setName("resetPuzzle");
-        resetButton.addListener(onAction(() -> {
+        resetButton.addListener(onAction(SoundBank.Sfx.STOP, () -> {
             coordinator.reset();
             stage.setKeyboardFocus(editor);
         }));
@@ -548,13 +556,13 @@ public final class HabitatUi implements Disposable {
         successSummaryLabel = wrapLabel("2 tanaman dipanen!", emeraldStyle);
         retryButton = new TextButton("Coba lagi", softBtnStyle);
         retryButton.setName("retryPuzzle");
-        retryButton.addListener(onAction(() -> {
+        retryButton.addListener(onAction(SoundBank.Sfx.STOP, () -> {
             coordinator.reset();
             stage.setKeyboardFocus(editor);
         }));
         returnHabitatButton = new TextButton("Kembali", primaryCyanStyle);
         returnHabitatButton.setName("returnHabitatPuzzle");
-        returnHabitatButton.addListener(onAction(world::closePanel));
+        returnHabitatButton.addListener(onAction(null, world::closePanel));
         successSummaryRow.add(successSummaryLabel).growX().minWidth(0).left();
         successSummaryRow.add(retryButton).height(28f).padRight(6f);
         successSummaryRow.add(returnHabitatButton).height(28f);
@@ -625,7 +633,7 @@ public final class HabitatUi implements Disposable {
         }
         fieldLogWindow.add(logCard).growX().minWidth(0).pad(4f, 10f, 10f, 10f).row();
         TextButton closeLogBtn = new TextButton("Tutup [Esc]", primaryCyanStyle);
-        closeLogBtn.addListener(onAction(() -> closeAuxOverlays()));
+        closeLogBtn.addListener(onAction(null, () -> closeAuxOverlays()));
         fieldLogWindow.add(closeLogBtn).height(32f).right().pad(0f, 10f, 8f, 10f);
 
         // --- 5. Mission Map [M] ---
@@ -715,7 +723,7 @@ public final class HabitatUi implements Disposable {
         }
         missionMapWindow.add(pGrid).growX().minWidth(0).pad(0f, 6f, 8f, 6f).row();
         TextButton closeMissionBtn = new TextButton("Tutup [Esc]", primaryCyanStyle);
-        closeMissionBtn.addListener(onAction(() -> closeAuxOverlays()));
+        closeMissionBtn.addListener(onAction(null, () -> closeAuxOverlays()));
         missionMapWindow.add(closeMissionBtn).height(32f).right().pad(0f, 10f, 8f, 10f);
 
         // --- 6. Settings [O] ---
@@ -728,7 +736,11 @@ public final class HabitatUi implements Disposable {
         reducedMotionBtn = new TextButton("", softBtnStyle);
         reducedMotionBtn.addListener(onAction(() -> { setReducedMotion(!reducedMotion); refreshSettingsLabels(); }));
         soundBtn = new TextButton("", softBtnStyle);
-        soundBtn.addListener(onAction(() -> { SoundBank.setMuted(!SoundBank.isMuted()); refreshSettingsLabels(); }));
+        soundBtn.addListener(onAction(null, () -> {
+            SoundBank.setMuted(!SoundBank.isMuted());
+            refreshSettingsLabels();
+            SoundBank.play(SoundBank.Sfx.CLICK);
+        }));
         highContrastBtn = new TextButton("", softBtnStyle);
         highContrastBtn.addListener(onAction(() -> {
             setHighContrastFocus(!highContrastFocus);
@@ -748,8 +760,48 @@ public final class HabitatUi implements Disposable {
         optCard.add(previewVisualBtn).growX().minWidth(0).padBottom(0f);
         settingsWindow.add(optCard).growX().minWidth(0).pad(4f, 10f, 10f, 10f).row();
         TextButton closeSettingsBtn = new TextButton("Tutup [Esc]", primaryCyanStyle);
-        closeSettingsBtn.addListener(onAction(() -> closeAuxOverlays()));
+        closeSettingsBtn.addListener(onAction(null, () -> closeAuxOverlays()));
         settingsWindow.add(closeSettingsBtn).height(32f).right().pad(0f, 10f, 8f, 10f);
+
+        // --- 7. Floating Emote Picker (4 options when clicking astronaut) ---
+        emoteMenu = new Table();
+        emoteMenu.setName("emoteMenu");
+        emoteMenu.setBackground(cardCyanBg);
+        emoteMenu.pad(8f, 10f, 9f, 10f);
+        emoteMenu.setVisible(false);
+
+        Label emoteHeader = new Label("PILIH EMOTE", hudBoldStyle);
+        emoteHeader.setColor(COL_CYAN);
+        emoteMenu.add(emoteHeader).colspan(2).center().padBottom(6f).row();
+
+        TextureRegion[][] emoteIconFrames = loadPixelSheet("habitat/astronaut_emotes_sheet.png", 64, 56);
+        Button.ButtonStyle emoteBtnStyle = new Button.ButtonStyle();
+        emoteBtnStyle.up = softBtnStyle.up;
+        emoteBtnStyle.over = softBtnStyle.over;
+        emoteBtnStyle.down = softBtnStyle.down;
+        emoteBtnStyle.focused = softBtnStyle.focused;
+
+        HabitatWorld.Emote[] emotes = HabitatWorld.Emote.values();
+        for (int i = 0; i < emotes.length; i++) {
+            final HabitatWorld.Emote emote = emotes[i];
+            Button btn = new Button(emoteBtnStyle);
+            btn.setName("emoteBtn_" + emote.name());
+            btn.pad(4f, 8f, 4f, 10f);
+            if (emoteIconFrames != null && i < emoteIconFrames.length && emote.iconFrame < emoteIconFrames[i].length) {
+                Image icon = new Image(new TextureRegionDrawable(emoteIconFrames[i][emote.iconFrame]));
+                icon.setScaling(Scaling.fit);
+                btn.add(icon).size(30f, 26f).padRight(6f);
+            }
+            Label emoteLbl = new Label(emote.label, hudBoldStyle);
+            btn.add(emoteLbl).left();
+            btn.addListener(onAction(SoundBank.Sfx.EMOTE, () -> {
+                world.playEmote(emote);
+                closeEmoteMenu();
+            }));
+            emoteMenu.add(btn).width(124f).height(36f).pad(3f);
+            if (i % 2 == 1) emoteMenu.row();
+        }
+        emoteMenu.pack();
 
         exitDialog = new ExitConfirmationDialog(
             glassWindowStyle,
@@ -758,6 +810,7 @@ public final class HabitatUi implements Disposable {
             exitButtonStyle
         );
 
+        stage.addActor(emoteMenu);
         stage.addActor(inspection);
         stage.addActor(terminal);
         stage.addActor(helpDrawer);
@@ -790,8 +843,54 @@ public final class HabitatUi implements Disposable {
     public Stage stage() { return stage; }
     public boolean hasOpenOverlay() { return activeOverlay != AuxOverlay.NONE || isExitConfirmationOpen(); }
     public boolean isExitConfirmationOpen() { return exitDialog.hasParent(); }
+    public boolean isEmoteMenuOpen() { return emoteMenu.isVisible(); }
+
+    public void closeEmoteMenu() {
+        emoteMenu.setVisible(false);
+    }
+
+    public void toggleEmoteMenu(Viewport worldViewport) {
+        if (world.mode() != HabitatWorld.Mode.EXPLORING || hasOpenOverlay()) {
+            closeEmoteMenu();
+            return;
+        }
+        if (emoteMenu.isVisible()) {
+            closeEmoteMenu();
+        } else {
+            emoteMenu.setVisible(true);
+            emoteMenu.pack();
+            emoteMenu.toFront();
+            positionEmoteMenu(worldViewport);
+            SoundBank.play(SoundBank.Sfx.CLICK);
+        }
+    }
+
+    public void positionEmoteMenu(Viewport worldViewport) {
+        if (!emoteMenu.isVisible() || worldViewport == null) return;
+        emoteWorldTmp.set(
+            world.x() + HabitatWorld.PLAYER_WIDTH * 0.5f,
+            world.y() + HabitatWorld.PLAYER_HEIGHT + 12f,
+            0f
+        );
+        worldViewport.project(emoteWorldTmp);
+        emoteStageTmp.set(emoteWorldTmp.x, Gdx.graphics.getHeight() - emoteWorldTmp.y);
+        stage.screenToStageCoordinates(emoteStageTmp);
+
+        float sw = stage.getViewport().getWorldWidth();
+        float sh = stage.getViewport().getWorldHeight();
+        float menuW = emoteMenu.getWidth();
+        float menuH = emoteMenu.getHeight();
+        float targetX = Math.max(10f, Math.min(sw - menuW - 10f, emoteStageTmp.x - menuW * 0.5f));
+        float targetY = emoteStageTmp.y + 8f;
+        if (targetY + menuH > sh - 52f) {
+            targetY = Math.max(48f, emoteStageTmp.y - menuH - 46f);
+        }
+        targetY = Math.max(48f, Math.min(sh - menuH - 52f, targetY));
+        emoteMenu.setPosition(Math.round(targetX), Math.round(targetY));
+    }
 
     public void showExitConfirmation() {
+        closeEmoteMenu();
         exitDialog.open(stage);
     }
 
@@ -805,6 +904,7 @@ public final class HabitatUi implements Disposable {
     public void toggleAuxOverlay(AuxOverlay overlay) {
         if (world.mode() != HabitatWorld.Mode.EXPLORING) return;
         activeOverlay = (activeOverlay == overlay) ? AuxOverlay.NONE : overlay;
+        SoundBank.play(activeOverlay == AuxOverlay.NONE ? SoundBank.Sfx.PANEL_CLOSE : SoundBank.Sfx.PANEL_OPEN);
         updateAuxOverlayVisibility();
         if (activeOverlay == AuxOverlay.MISSION_MAP) {
             selectScorePuzzle(coordinator.view().puzzle());
@@ -822,11 +922,15 @@ public final class HabitatUi implements Disposable {
     }
 
     public void closeAuxOverlays() {
+        if (activeOverlay != AuxOverlay.NONE) {
+            SoundBank.play(SoundBank.Sfx.PANEL_CLOSE);
+        }
         activeOverlay = AuxOverlay.NONE;
         updateAuxOverlayVisibility();
     }
 
     private void updateAuxOverlayVisibility() {
+        if (activeOverlay != AuxOverlay.NONE) closeEmoteMenu();
         fieldLogWindow.setVisible(activeOverlay == AuxOverlay.FIELD_LOG);
         missionMapWindow.setVisible(activeOverlay == AuxOverlay.MISSION_MAP);
         settingsWindow.setVisible(activeOverlay == AuxOverlay.SETTINGS);
@@ -842,8 +946,14 @@ public final class HabitatUi implements Disposable {
         }
         HabitatWorld.Mode mode = world.mode();
         if (shown != mode) {
+            if (shown != null) {
+                SoundBank.play(mode == HabitatWorld.Mode.EXPLORING
+                    ? SoundBank.Sfx.PANEL_CLOSE
+                    : SoundBank.Sfx.PANEL_OPEN);
+            }
             if (mode != HabitatWorld.Mode.EXPLORING) {
                 activeOverlay = AuxOverlay.NONE;
+                closeEmoteMenu();
             }
             stage.unfocusAll();
             inspection.setVisible(mode == HabitatWorld.Mode.INSPECTION);
@@ -1384,10 +1494,14 @@ public final class HabitatUi implements Disposable {
     }
 
     private static ChangeListener onAction(Runnable action) {
+        return onAction(SoundBank.Sfx.CLICK, action);
+    }
+
+    private static ChangeListener onAction(SoundBank.Sfx sfx, Runnable action) {
         return new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
-                SoundBank.play(SoundBank.Sfx.CLICK);
+                if (sfx != null) SoundBank.play(sfx);
                 action.run();
             }
         };
@@ -1410,6 +1524,16 @@ public final class HabitatUi implements Disposable {
         texture.setFilter(TextureFilter.MipMapLinearLinear, TextureFilter.Linear);
         ownedTextures.add(texture);
         return texture;
+    }
+
+    private TextureRegion[][] loadPixelSheet(String path, int tileW, int tileH) {
+        var handle = Gdx.files.internal(path);
+        if (!handle.exists()) handle = Gdx.files.local("assets/" + path);
+        if (!handle.exists()) return null;
+        Texture texture = new Texture(handle, false);
+        texture.setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
+        ownedTextures.add(texture);
+        return TextureRegion.split(texture, tileW, tileH);
     }
 
     private Drawable makeSolidColor(Color color, int w, int h) {

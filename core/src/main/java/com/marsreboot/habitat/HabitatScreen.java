@@ -60,8 +60,10 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
             delta,
             input.isRoverHovered(),
             input.isPanelHovered(),
+            input.isPlayerHovered(),
             followCamera
         );
+        ui.positionEmoteMenu(viewport);
         ui.draw(delta);
     }
 

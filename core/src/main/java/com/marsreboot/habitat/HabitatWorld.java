@@ -27,6 +27,23 @@ public final class HabitatWorld {
 
     public enum Mode { EXPLORING, INSPECTION, TERMINAL }
 
+    public enum Emote {
+        CHEER("Yeyyy", 2.4f, 1),
+        WAVE("Menunjuk", 2.2f, 2),
+        DIZZY("Pusing", 2.6f, 0),
+        REST("Tepar", 3.2f, 2);
+
+        public final String label;
+        public final float duration;
+        public final int iconFrame;
+
+        Emote(String label, float duration, int iconFrame) {
+            this.label = label;
+            this.duration = duration;
+            this.iconFrame = iconFrame;
+        }
+    }
+
     public enum Facility {
         PANEL("Panel Telemetri & Bio-Dome", new Box(510f, 680f, 96f, 52f)),
         ROVER("Rover Bio-Dome", new Box(960f, 360f, 360f, 200f));
@@ -60,6 +77,8 @@ public final class HabitatWorld {
     private float vx, vy;
     private float facingX = 1f, facingY = 0f;
     private Mode mode = Mode.EXPLORING;
+    private Emote activeEmote;
+    private float emoteElapsed;
 
     public float x() { return x; }
     public float y() { return y; }
@@ -69,24 +88,55 @@ public final class HabitatWorld {
     public float facingY() { return facingY; }
     public float currentSpeed() { return (float) Math.hypot(vx, vy); }
     public Mode mode() { return mode; }
+    public Emote activeEmote() { return activeEmote; }
+    public float emoteElapsed() { return emoteElapsed; }
+    public boolean isEmoting() { return activeEmote != null; }
     public List<Box> colliders() { return colliders; }
+
+    public void playEmote(Emote emote) {
+        if (mode != Mode.EXPLORING || emote == null) return;
+        vx = 0f;
+        vy = 0f;
+        activeEmote = emote;
+        emoteElapsed = 0f;
+    }
+
+    public void cancelEmote() {
+        activeEmote = null;
+        emoteElapsed = 0f;
+    }
+
+    public Box playerBounds() {
+        return new Box(x, y, PLAYER_WIDTH, PLAYER_HEIGHT);
+    }
+
+    public boolean isPlayerHit(float worldX, float worldY) {
+        return playerBounds().contains(worldX, worldY, 14f);
+    }
 
     public void move(float horizontal, float vertical, float delta) {
         if (!Float.isFinite(delta) || delta <= 0f) return;
         if (mode != Mode.EXPLORING) {
             vx = 0f;
             vy = 0f;
+            cancelEmote();
             return;
         }
         float inputLen = (float) Math.hypot(horizontal, vertical);
         float targetVx = 0f;
         float targetVy = 0f;
         if (Float.isFinite(inputLen) && inputLen > 0f) {
+            cancelEmote();
             float scale = SPEED / Math.max(1f, inputLen);
             targetVx = horizontal * scale;
             targetVy = vertical * scale;
             facingX = horizontal / inputLen;
             facingY = vertical / inputLen;
+        } else if (activeEmote != null) {
+            emoteElapsed += Math.min(delta, 10f);
+            if (emoteElapsed >= activeEmote.duration) {
+                cancelEmote();
+            }
         }
 
         // Sub-step exponential acceleration & deceleration so curves stay frame-rate independent.
@@ -172,6 +222,7 @@ public final class HabitatWorld {
         if (mode != Mode.EXPLORING) return;
         vx = 0f;
         vy = 0f;
+        cancelEmote();
         mode = Mode.TERMINAL;
     }
 
@@ -179,6 +230,7 @@ public final class HabitatWorld {
         if (mode != Mode.EXPLORING) return;
         vx = 0f;
         vy = 0f;
+        cancelEmote();
         mode = Mode.INSPECTION;
     }
 

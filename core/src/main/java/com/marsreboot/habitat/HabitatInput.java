@@ -29,6 +29,7 @@ public final class HabitatInput extends InputAdapter {
     private boolean suppressInteractionText;
     private boolean roverHovered;
     private boolean panelHovered;
+    private boolean playerHovered;
 
     public HabitatInput(HabitatWorld world) {
         this(world, null, null, null, null);
@@ -50,6 +51,7 @@ public final class HabitatInput extends InputAdapter {
 
     public boolean isRoverHovered() { return roverHovered; }
     public boolean isPanelHovered() { return panelHovered; }
+    public boolean isPlayerHovered() { return playerHovered; }
 
     @Override
     public boolean keyDown(int keycode) {
@@ -57,18 +59,32 @@ public final class HabitatInput extends InputAdapter {
         boolean fresh = held.add(keycode);
         if (keycode == Keys.ESCAPE) {
             if (fresh) {
-                world.closePanel();
+                if (ui != null && ui.isEmoteMenuOpen()) {
+                    ui.closeEmoteMenu();
+                } else {
+                    world.closePanel();
+                }
                 roverHovered = false;
                 panelHovered = false;
+                playerHovered = false;
             }
             return true;
         }
+        if (world.mode() == HabitatWorld.Mode.EXPLORING && ui != null && ui.isEmoteMenuOpen() && isMovementKey(keycode)) {
+            ui.closeEmoteMenu();
+        }
         if (keycode == Keys.E && world.mode() == HabitatWorld.Mode.EXPLORING) {
+            if (ui != null && ui.isEmoteMenuOpen()) ui.closeEmoteMenu();
             suppressInteractionText = true;
             if (fresh) world.interact();
             return true;
         }
         return false;
+    }
+
+    private static boolean isMovementKey(int keycode) {
+        return keycode == Keys.W || keycode == Keys.A || keycode == Keys.S || keycode == Keys.D
+            || keycode == Keys.UP || keycode == Keys.DOWN || keycode == Keys.LEFT || keycode == Keys.RIGHT;
     }
 
     @Override
@@ -94,19 +110,38 @@ public final class HabitatInput extends InputAdapter {
         }
         unprojectToWorld(screenX, screenY);
         if (checkRoverHit(worldTmp.x, worldTmp.y)) {
+            if (ui != null) ui.closeEmoteMenu();
             held.clear();
             suppressInteractionText = false;
             roverHovered = false;
             panelHovered = false;
+            playerHovered = false;
             world.openRoverTerminal();
             return true;
         }
         if (HabitatWorld.Facility.PANEL.bounds.contains(worldTmp.x, worldTmp.y, 14f)) {
+            if (ui != null) ui.closeEmoteMenu();
             held.clear();
             suppressInteractionText = false;
             roverHovered = false;
             panelHovered = false;
+            playerHovered = false;
             world.openPanelInspection();
+            return true;
+        }
+        if (world.isPlayerHit(worldTmp.x, worldTmp.y)) {
+            held.clear();
+            suppressInteractionText = false;
+            roverHovered = false;
+            panelHovered = false;
+            playerHovered = false;
+            if (ui != null) {
+                ui.toggleEmoteMenu(worldViewport);
+            }
+            return true;
+        }
+        if (ui != null && ui.isEmoteMenuOpen()) {
+            ui.closeEmoteMenu();
             return true;
         }
         return false;
@@ -117,16 +152,19 @@ public final class HabitatInput extends InputAdapter {
         if (worldViewport == null || world.mode() != HabitatWorld.Mode.EXPLORING) {
             roverHovered = false;
             panelHovered = false;
+            playerHovered = false;
             return false;
         }
         if (ui != null && (ui.hasOpenOverlay() || isPointerOverUi(screenX, screenY))) {
             roverHovered = false;
             panelHovered = false;
+            playerHovered = false;
             return false;
         }
         unprojectToWorld(screenX, screenY);
         roverHovered = checkRoverHit(worldTmp.x, worldTmp.y);
         panelHovered = !roverHovered && HabitatWorld.Facility.PANEL.bounds.contains(worldTmp.x, worldTmp.y, 14f);
+        playerHovered = !roverHovered && !panelHovered && world.isPlayerHit(worldTmp.x, worldTmp.y);
         return false;
     }
 
@@ -169,5 +207,6 @@ public final class HabitatInput extends InputAdapter {
         suppressInteractionText = false;
         roverHovered = false;
         panelHovered = false;
+        playerHovered = false;
     }
 }

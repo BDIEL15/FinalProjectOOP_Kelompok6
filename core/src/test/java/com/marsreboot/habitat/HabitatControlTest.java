@@ -11,6 +11,7 @@ public final class HabitatControlTest {
         smoothMovementAndTime();
         collisionAndExpandedBounds();
         interactionsFocusAndRoverClick();
+        emotePlaybackAndCharacterHitTest();
         followCameraFramingAndClamping();
         inputEdges();
         System.out.println("PASS: " + passed + " habitat control assertions (no OpenGL).");
@@ -181,6 +182,41 @@ public final class HabitatControlTest {
         world.openRoverTerminal();
         check(world.mode() == Mode.TERMINAL && world.currentSpeed() == 0f,
             "direct Rover click opens TERMINAL and stops movement");
+    }
+
+    private static void emotePlaybackAndCharacterHitTest() {
+        HabitatWorld world = new HabitatWorld();
+        check(Emote.values().length == 4, "exactly 4 emote options available");
+        Box playerBox = world.playerBounds();
+        check(world.isPlayerHit(playerBox.centerX(), playerBox.centerY()),
+            "clicking astronaut center hits character");
+        check(!world.isPlayerHit(playerBox.right() + 60f, playerBox.top() + 60f),
+            "clicking far outside astronaut misses character");
+
+        // Trigger emote while exploring stops velocity and advances duration until auto-finish
+        world.move(1, 0, 0.2f);
+        world.playEmote(Emote.CHEER);
+        check(world.isEmoting() && world.activeEmote() == Emote.CHEER && world.currentSpeed() == 0f,
+            "playing emote sets active emote and stops velocity");
+        world.move(0, 0, Emote.CHEER.duration * 0.5f);
+        check(world.isEmoting() && world.emoteElapsed() > 0f,
+            "emote remains active mid-duration when idle");
+        world.move(0, 0, Emote.CHEER.duration);
+        check(!world.isEmoting() && world.activeEmote() == null,
+            "emote auto-finishes once duration elapses");
+
+        // Moving cancels an active emote immediately
+        world.playEmote(Emote.REST);
+        check(world.activeEmote() == Emote.REST, "REST emote starts");
+        world.move(1, 0, 0.05f);
+        check(!world.isEmoting(), "movement input cancels active emote");
+
+        // Opening terminal cancels active emote and blocks starting new emotes
+        world.playEmote(Emote.WAVE);
+        world.openRoverTerminal();
+        check(!world.isEmoting(), "opening terminal cancels active emote");
+        world.playEmote(Emote.DIZZY);
+        check(!world.isEmoting(), "cannot trigger emote while terminal is open");
     }
 
     private static void followCameraFramingAndClamping() {
