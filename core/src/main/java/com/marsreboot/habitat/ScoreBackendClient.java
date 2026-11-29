@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter;
+import com.marsreboot.runtime.PuzzleDefinition;
 
 import java.io.IOException;
 import java.net.CookieManager;
@@ -155,15 +156,33 @@ public class ScoreBackendClient {
         getCsrfToken();
     }
 
-    /** Mengirim hasil satu puzzle yang berhasil diselesaikan. */
+    /** Mengirim hasil satu puzzle yang berhasil diselesaikan (default P1). */
     public void submitScore(String submissionId, int actionCount) throws IOException, InterruptedException {
-        ScoreRequestBody score = new ScoreRequestBody(submissionId, actionCount);
+        submitScore(submissionId, PuzzleDefinition.ONE, actionCount, 0);
+    }
+
+    /** Mengirim hasil puzzle P1–P5 (termasuk total aksi & air untuk puzzle multi-skenario). */
+    public void submitScore(String submissionId, PuzzleDefinition puzzle, int actionCount, int waterUsed)
+            throws IOException, InterruptedException {
+        ScoreRequestBody score = new ScoreRequestBody(
+                submissionId,
+                puzzleId(puzzle),
+                fixtureVersion(puzzle),
+                actionCount,
+                waterUsed
+        );
         send("POST", "/api/scores", toJson(score));
     }
 
     /** Mengambil skor terbaik akun untuk puzzle P1. */
     public Integer getBestScore() throws IOException, InterruptedException {
-        String path = "/api/scores/me/best?puzzleId=P1&rulesVersion=v1&fixtureVersion=p1-a";
+        return getBestScore(PuzzleDefinition.ONE);
+    }
+
+    /** Mengambil skor terbaik akun untuk puzzle yang dipilih. */
+    public Integer getBestScore(PuzzleDefinition puzzle) throws IOException, InterruptedException {
+        String path = "/api/scores/me/best?puzzleId=" + puzzleId(puzzle)
+                + "&rulesVersion=v1&fixtureVersion=" + fixtureVersion(puzzle);
         String response = send("GET", path, null);
         JsonValue scores = jsonReader.parse(response);
 
@@ -176,7 +195,13 @@ public class ScoreBackendClient {
 
     /** Mengambil daftar 10 pemain terbaik untuk puzzle P1. */
     public List<String> getLeaderboard() throws IOException, InterruptedException {
-        String path = "/api/scores/leaderboard?puzzleId=P1&rulesVersion=v1&fixtureVersion=p1-a";
+        return getLeaderboard(PuzzleDefinition.ONE);
+    }
+
+    /** Mengambil daftar 10 pemain terbaik untuk puzzle yang dipilih. */
+    public List<String> getLeaderboard(PuzzleDefinition puzzle) throws IOException, InterruptedException {
+        String path = "/api/scores/leaderboard?puzzleId=" + puzzleId(puzzle)
+                + "&rulesVersion=v1&fixtureVersion=" + fixtureVersion(puzzle);
         JsonValue entries = jsonReader.parse(send("GET", path, null));
         List<String> rows = new ArrayList<>();
 
@@ -187,6 +212,21 @@ public class ScoreBackendClient {
         }
 
         return rows;
+    }
+
+    public static String puzzleId(PuzzleDefinition puzzle) {
+        return "P" + puzzle.number();
+    }
+
+    public static String fixtureVersion(PuzzleDefinition puzzle) {
+        return puzzle.scenarioId();
+    }
+
+    public static String errorMessage(Throwable error) {
+        if (error == null || error.getMessage() == null || error.getMessage().isBlank()) {
+            return "Tidak dapat terhubung ke server.";
+        }
+        return error.getMessage();
     }
 
     /** Mengakhiri sesi akun yang sedang dipakai game. */
@@ -251,25 +291,28 @@ public class ScoreBackendClient {
 
     private static class ScoreRequestBody {
         public String submissionId;
-        public String puzzleId = "P1";
+        public String puzzleId;
         public String rulesVersion = "v1";
-        public String fixtureVersion = "p1-a";
+        public String fixtureVersion;
         public int score;
         public MetricRequest metrics;
 
-        ScoreRequestBody(String submissionId, int actionCount) {
+        ScoreRequestBody(String submissionId, String puzzleId, String fixtureVersion, int actionCount, int waterUsed) {
             this.submissionId = submissionId;
+            this.puzzleId = puzzleId;
+            this.fixtureVersion = fixtureVersion;
             this.score = actionCount;
-            this.metrics = new MetricRequest(actionCount);
+            this.metrics = new MetricRequest(actionCount, waterUsed);
         }
     }
 
     private static class MetricRequest {
         public int actionCount;
-        public int waterUsed = 0;
+        public int waterUsed;
 
-        MetricRequest(int actionCount) {
+        MetricRequest(int actionCount, int waterUsed) {
             this.actionCount = actionCount;
+            this.waterUsed = waterUsed;
         }
     }
 
