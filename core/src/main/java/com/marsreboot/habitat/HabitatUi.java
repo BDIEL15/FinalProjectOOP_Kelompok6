@@ -94,8 +94,8 @@ public final class HabitatUi implements Disposable {
 
     private final HabitatWorld world;
     private final RunCoordinator coordinator;
-    private TextButton puzzleOneButton, puzzleTwoButton, puzzleThreeButton, puzzleFourButton;
-    private Label p2MissionStatusLabel, p3MissionStatusLabel, p4MissionStatusLabel, puzzleHintLabel;
+    private TextButton puzzleOneButton, puzzleTwoButton, puzzleThreeButton, puzzleFourButton, puzzleFiveButton;
+    private Label p2MissionStatusLabel, p3MissionStatusLabel, p4MissionStatusLabel, p5MissionStatusLabel, puzzleHintLabel;
     private final java.util.Map<PuzzleDefinition,String> drafts = new java.util.EnumMap<>(PuzzleDefinition.class);
     private final Stage stage = new Stage(new ExtendViewport(960f, 600f));
     private final Skin skin = new Skin(Gdx.files.internal("ui/uiskin.json"));
@@ -428,8 +428,14 @@ public final class HabitatUi implements Disposable {
         puzzleFourButton = new TextButton("P4 [x]", hudPillBtnStyle);
         puzzleFourButton.setName("selectPuzzle4");
         puzzleFourButton.addListener(onAction(() -> changePuzzle(PuzzleDefinition.FOUR)));
-        selector.add(puzzleOneButton).padRight(6f); selector.add(puzzleTwoButton).padRight(6f);
-        selector.add(puzzleThreeButton).padRight(6f); selector.add(puzzleFourButton);
+        puzzleFiveButton = new TextButton("P5 [x]", hudPillBtnStyle);
+        puzzleFiveButton.setName("selectPuzzle5");
+        puzzleFiveButton.addListener(onAction(() -> changePuzzle(PuzzleDefinition.FIVE)));
+        selector.add(puzzleOneButton).padRight(6f);
+        selector.add(puzzleTwoButton).padRight(6f);
+        selector.add(puzzleThreeButton).padRight(6f);
+        selector.add(puzzleFourButton).padRight(6f);
+        selector.add(puzzleFiveButton);
         terminal.add(selector).growX().minWidth(0).padBottom(4f).row();
 
         // 2a. Compact 1-Line Objective Strip
@@ -638,6 +644,8 @@ public final class HabitatUi implements Disposable {
         missionMapWindow.add(p3MissionStatusLabel).growX().minWidth(0).pad(4f, 10f, 8f, 10f).row();
         p4MissionStatusLabel = wrapLabel("P4 Irigasi: selesaikan P3 untuk membuka.", mutedStyle);
         missionMapWindow.add(p4MissionStatusLabel).growX().minWidth(0).pad(4f, 10f, 8f, 10f).row();
+        p5MissionStatusLabel = wrapLabel("P5 Kebun Berubah: selesaikan P4 untuk membuka.", mutedStyle);
+        missionMapWindow.add(p5MissionStatusLabel).growX().minWidth(0).pad(4f, 10f, 8f, 10f).row();
 
         Table accountCard = new Table();
         accountCard.setBackground(cardNeutralBg);
@@ -688,7 +696,7 @@ public final class HabitatUi implements Disposable {
 
         Table pGrid = new Table();
         pGrid.defaults().pad(4f).growX().minWidth(0);
-        for (int p = 5; p <= 9; p++) {
+        for (int p = 6; p <= 9; p++) {
             Table c = new Table();
             c.setBackground(cardNeutralBg);
             c.pad(7f, 10f, 7f, 10f);
@@ -1018,6 +1026,9 @@ public final class HabitatUi implements Disposable {
         puzzleFourButton.setDisabled(!view.canRun() || !coordinator.isCompleted(PuzzleDefinition.THREE));
         puzzleFourButton.setText(coordinator.isCompleted(PuzzleDefinition.THREE) ? "P4 Irigasi" : "P4 [x]");
         p4MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.FOUR) ? "P4 IRIGASI • SELESAI (2 SKENARIO)" : coordinator.isCompleted(PuzzleDefinition.THREE) ? "P4 IRIGASI • TERSEDIA — kode sama, dua skenario." : "P4 IRIGASI • TERKUNCI — selesaikan P3.");
+        puzzleFiveButton.setDisabled(!view.canRun() || !coordinator.isCompleted(PuzzleDefinition.FOUR));
+        puzzleFiveButton.setText(coordinator.isCompleted(PuzzleDefinition.FOUR) ? "P5 Kebun" : "P5 [x]");
+        p5MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.FIVE) ? "P5 KEBUN BERUBAH • SELESAI (3 SKENARIO)" : coordinator.isCompleted(PuzzleDefinition.FOUR) ? "P5 KEBUN BERUBAH • TERSEDIA — kode sama, 3 skenario." : "P5 KEBUN BERUBAH • TERKUNCI — selesaikan P4.");
         if (helpPuzzle != view.puzzle()) {
             helpPuzzle = view.puzzle();
             helpTier = 0;
@@ -1035,9 +1046,9 @@ public final class HabitatUi implements Disposable {
         goalSummaryLabel.setText("Panen " + harvests + "/" + targets + " • Aksi " + actions + "/" + maxActions);
 
         if (watering) {
-            terminal.getTitleLabel().setText("P4 IRIGASI | SKENARIO " + view.scenarioNumber() + "/2");
-            puzzleStats.setText("M2-P4 | AIR " + snap.waterRemaining() + "/2 | SK " + view.scenarioNumber() + "/2 | AKSI " + actions + "/12");
-            goalSummaryLabel.setText("Siram " + harvests + "/2 • Air " + snap.waterRemaining() + "/2");
+            terminal.getTitleLabel().setText("P" + view.puzzle().number() + " IRIGASI | SKENARIO " + view.scenarioNumber() + "/" + view.scenarioCount());
+            puzzleStats.setText("M2-P" + view.puzzle().number() + " | AIR " + snap.waterRemaining() + "/" + targets + " | SK " + view.scenarioNumber() + "/" + view.scenarioCount() + " | AKSI " + actions + "/" + maxActions);
+            goalSummaryLabel.setText("Siram " + harvests + "/" + targets + " • Air " + snap.waterRemaining() + "/" + targets);
         }
         Status st = view.status();
         if (st == Status.ERROR) {
@@ -1116,7 +1127,7 @@ public final class HabitatUi implements Disposable {
                 consoleBox.setBackground(consoleNormalBg);
                 consoleTitleLabel.setColor(COL_CYAN);
                 title = "Memutar aksi rover secara halus...";
-                hint = watering ? "Skenario " + view.scenarioNumber() + "/2: amati petak kering menjadi lembap. Lulus " + view.scenariosPassed() + "/2." : "Amati rover bergerak dan memanen di Bio-Dome kanan.";
+                hint = watering ? "Skenario " + view.scenarioNumber() + "/" + view.scenarioCount() + ": amati petak kering menjadi lembap. Lulus " + view.scenariosPassed() + "/" + view.scenarioCount() + "." : "Amati rover bergerak dan memanen di Bio-Dome kanan.";
             }
             case SUCCESS -> {
                 consoleBox.setBackground(consoleSuccessBg);
@@ -1129,7 +1140,7 @@ public final class HabitatUi implements Disposable {
                 hint = "Pencapaian sesi tercatat. " + rating + "."
                     + (view.puzzle() == PuzzleDefinition.ONE ? " Skor P1 dikirim otomatis jika kamu sudah login." : "");
                 if (watering) {
-                    title = "Sukses! " + view.scenariosPassed() + "/2 skenario lulus.";
+                    title = "Sukses! " + view.scenariosPassed() + "/" + view.scenarioCount() + " skenario lulus.";
                     hint = "Total " + view.totalActions() + " aksi dan " + view.totalWaterUsed() + " air. " + rating + ".";
                 }
             }
@@ -1138,7 +1149,7 @@ public final class HabitatUi implements Disposable {
                 consoleTitleLabel.setColor(COL_AMBER);
                 title = view.puzzle().rejectsYoungHarvest() && snap.invalidHarvestCount() > 0
                     ? "Tidak lulus: mencoba panen tanaman muda." : "Target belum selesai (" + harvests + "/" + targets + " dipanen).";
-                if (watering) title = "Belum lulus: " + view.scenarioId() + " (" + harvests + "/2 petak disiram).";
+                if (watering) title = "Belum lulus: " + view.scenarioId() + " (" + harvests + "/" + targets + " petak disiram).";
                 hint = watering ? view.message() + " Gunakan needs_water() agar air tidak terbuang pada petak lembap." : view.puzzle() == PuzzleDefinition.THREE ? view.message() + " " + view.puzzle().instruction() : "Panen setiap tanaman dari x=0 sampai x=" + (targets - 1) + ". Buka [?] API untuk petunjuk bertahap.";
             }
             case LIMIT_EXCEEDED -> {

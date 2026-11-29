@@ -65,8 +65,19 @@ public final class WaterPuzzleTest {
             coordinator.run(PuzzleDefinition.FOUR.reference());finish(coordinator);
             check(coordinator.view().completed() && coordinator.view().scenariosPassed()==2,"all replays required for completion");
             check(coordinator.view().totalActions()==10 && coordinator.view().totalWaterUsed()==4,"aggregate metrics");
+            check(coordinator.selectPuzzle(PuzzleDefinition.FIVE),"P4 unlocks P5");
+            check(coordinator.view().scenarioCount()==3,"P5 has three scenarios");
+            String hardcodeP5="water()\nmove('east')\nmove('east')\nmove('east')\nwater()";
+            var p5Hardcoded=runtime.execute(PuzzleDefinition.FIVE,hardcodeP5,110,new AtomicBoolean(),()->{});
+            check(p5Hardcoded.status()==RunCoordinator.Status.INCOMPLETE && p5Hardcoded.scenarios().size()==2,"P5 hardcode fails second scenario");
+            check(p5Hardcoded.message().contains("p5-b"),"P5 failure identifies scenario B");
+            coordinator.run(hardcodeP5);finish(coordinator);
+            check(!coordinator.view().completed() && coordinator.view().scenariosPassed()==1,"P5 hardcode grants no progress");
+            coordinator.run(PuzzleDefinition.FIVE.reference());finish(coordinator);
+            check(coordinator.view().completed() && coordinator.view().scenariosPassed()==3,"P5 completes after all three scenario replays");
+            check(coordinator.view().totalActions()==15 && coordinator.view().totalWaterUsed()==6,"P5 aggregate 15 actions / 6 water");
         }
-        System.out.println("PASS: "+checks+" P4 multi-scenario/runtime/progression assertions; reference 10 actions / 4 water total.");
+        System.out.println("PASS: "+checks+" P4-P5 multi-scenario/runtime/progression assertions.");
     }
     private static void check(boolean value,String message){if(!value)throw new AssertionError(message);checks++;}
     private static void finish(RunCoordinator coordinator)throws Exception {await(()->{coordinator.update(.35f,true);return coordinator.view().canRun();});}
