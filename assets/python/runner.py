@@ -57,10 +57,20 @@ class Output:
         pass
 
 
+def source_line():
+    """Innermost player-code line; used only to highlight the replay."""
+    frame = sys._getframe()
+    while frame is not None:
+        if frame.f_code.co_filename == "solusi_p1.py":
+            return frame.f_lineno
+        frame = frame.f_back
+    return None
+
+
 def call(name, args):
     global request_id, in_sequence
     request_id += 1
-    send("request", {"requestId": request_id, "name": name, "args": args})
+    send("request", {"requestId": request_id, "name": name, "args": args, "line": source_line()})
     raw = transport_in.buffer.readline(16 * 1024 + 1)
     if not raw or len(raw) > 16 * 1024:
         raise RuntimeError("Java response missing or too large")

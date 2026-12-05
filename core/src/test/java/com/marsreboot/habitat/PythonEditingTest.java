@@ -32,7 +32,36 @@ public final class PythonEditingTest {
         check(indent.text().equals("    a\n    b\nc"),"selection ending at next line excludes that line");
         var outdent = PythonEditing.edit(indent.text(), indent.anchor(), indent.cursor(), '\t', true);
         check(outdent.text().equals("a\nb\nc"),"multiline dedent restores text");
-        System.out.println("PASS: " + count + " Python editor transformation assertions.");
+        syntaxTokens();
+        System.out.println("PASS: " + count + " Python editor transformation and syntax assertions.");
+    }
+    private static void syntaxTokens() {
+        kinds("for x in range(4):", "for:KEYWORD", "in:KEYWORD", "range:BUILTIN", "4:NUMBER");
+        kinds("if needs_water():\n    water()", "if:KEYWORD", "needs_water:ROBOT", "water:ROBOT");
+        kinds("move(\"east\") # water()", "move:ROBOT", "\"east\":STRING", "# water():COMMENT");
+        kinds("x = '# bukan komentar'", "'# bukan komentar':STRING");
+        kinds("s = 'a\\'b' + r\"c\"", "'a\\'b':STRING", "r\"c\":STRING");
+        kinds("s = \"\"\"satu\nif dua\"\"\"\nmove", "\"\"\"satu\nif dua\"\"\":STRING", "move:ROBOT");
+        kinds("s = '''belum selesai\nif", "'''belum selesai\nif:STRING");
+        kinds("s = 'belum selesai\nif", "'belum selesai:STRING", "if:KEYWORD");
+        kinds("s = 'akhir\\", "'akhir\\:STRING");
+        kinds("format = iffy + harvest2 + robot.move");
+        kinds("a1 = 0xFF + 1_000 + 2.5e-3 + .5", "0xFF:NUMBER", "1_000:NUMBER", "2.5e-3:NUMBER", ".5:NUMBER");
+        kinds("None is not True", "None:KEYWORD", "is:KEYWORD", "not:KEYWORD", "True:KEYWORD");
+        check(PythonSyntax.tokenize("").isEmpty(), "empty source has no tokens");
+        for (String source : new String[]{"é = 'ü' # ñ\n\t$?", "'", "\"\"\"", "f", "rb'", "1.", "\\", "#", "x = 3\r\n"}) {
+            int end = 0;
+            for (var token : PythonSyntax.tokenize(source)) {
+                check(token.start() == end && token.end() > token.start(), "tokens are contiguous: " + source);
+                end = token.end();
+            }
+            check(end == source.length(), "tokens cover the whole source: " + source);
+        }
+    }
+    private static void kinds(String source, String... expected) {
+        var actual = PythonSyntax.tokenize(source).stream().filter(t -> t.kind() != PythonSyntax.Kind.TEXT)
+            .map(t -> source.substring(t.start(), t.end()) + ":" + t.kind()).toList();
+        check(actual.equals(java.util.List.of(expected)), source + " -> " + actual);
     }
     static void edit(String before,char key,boolean shift,String expected) {
         int pos=before.indexOf('|'); String text=before.replace("|", "");

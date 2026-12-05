@@ -16,6 +16,19 @@ public final class PythonIntegrationTest {
         if (!result.output().contains("(1, 0)")) throw new AssertionError("position comes from Java");
         check(result.trace().size()==3,"three action snapshots");
         check(result.reusable(),"process cleaned up");
+        check(lines(result).equals(java.util.List.of(1,2,3,4)),"replay lines follow the source, including get_pos");
+        check(result.steps().stream().filter(RunCoordinator.ReplayStep::action).count()==3,"only real actions are marked as actions");
+        var looped = run("def ambil():\n    if can_harvest():\n        harvest()\nfor i in range(2):\n    ambil()\n    if i == 0:\n        move('east')");
+        check(looped.status()==RunCoordinator.Status.SUCCESS && lines(looped).equals(java.util.List.of(2,3,7,2,3)),"loops and player functions report the calling line");
+        var manySensors = run("for i in range(100):\n    can_harvest()\nharvest()\nmove('east')\nharvest()");
+        check(manySensors.status()==RunCoordinator.Status.SUCCESS && manySensors.snapshot().apiCallCount()==103,"every sensor call still counts");
+        check(manySensors.steps().size()==67 && manySensors.trace().size()==3,"replay keeps 64 sensors and all actions");
+        for (String line : new String[]{"0","999","True","'x'","None"}) {
+            var forged = run("import sys\nm = sys.modules['__main__']\nm.source_line = lambda: " + line + "\nharvest()\nmove('east')\nharvest()");
+            check(forged.status()==RunCoordinator.Status.SUCCESS && lines(forged).equals(java.util.List.of(0,0,0)),"unusable line is ignored without changing the result: " + line);
+        }
+        var p4 = runtime.execute(PuzzleDefinition.FOUR,PuzzleDefinition.FOUR.reference(),43,new AtomicBoolean(),()->{});
+        check(p4.scenarios().size()==2 && p4.scenarios().stream().allMatch(s -> s.result().steps().size()==9),"each scenario keeps its sensor and action steps");
         String configured=System.getProperty("mars.pythonDir");
         try {
             System.clearProperty("mars.pythonDir");
@@ -59,6 +72,7 @@ public final class PythonIntegrationTest {
         check(run("assert get_pos() == (0,0)\nharvest()\nmove('east')\nharvest()").status()==RunCoordinator.Status.SUCCESS,"Run after timeout/Stop uses clean fixture and namespace");
         System.out.println("PASS: " + assertions + " bundled Python integration assertions; executable=" + System.getProperty("mars.pythonDir"));
     }
+    private static java.util.List<Integer> lines(RunCoordinator.Execution result) {return result.steps().stream().map(RunCoordinator.ReplayStep::line).toList();}
     private static RunCoordinator.Execution run(String source) {return runtime.execute(source,42,new AtomicBoolean(),()->{});}
     private static void check(boolean value,String message) {if(!value)throw new AssertionError(message);assertions++;}
 }

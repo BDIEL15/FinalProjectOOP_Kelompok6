@@ -41,3 +41,14 @@ Untuk musik latar, gunakan `Gdx.audio.newMusic(...)` (streaming, `setLooping(tru
 - [ ] TitleScreen dan HomeScreen belum memutar suara klik/transisi.
 - [ ] Musik latar belum ada (opsional; perlu keputusan tim).
 - [ ] Setelah mengganti aset, bangun ulang paket `:lwjgl3:bundleWindows` dan pastikan `assets/audio` ikut terbawa.
+
+## Audio cutscene — 30 November 2026
+
+- `tools/GenerateCutsceneAudio.java` membuat 3 loop musik dan 9 efek suara di `assets/audio/cutscene/` (WAV mono 16-bit 22,05 kHz, sekitar 3,2 MB). Jalankan ulang: `java tools/GenerateCutsceneAudio.java assets/audio/cutscene`.
+- `CutsceneAudio` terpisah dari `SoundBank`, mengikuti mute yang sama, dan tetap berjalan tanpa perangkat audio. Waktu pemutaran diatur di `assets/cutscene/intro.json`.
+- [ ] Dengarkan musik dan efek suara, lalu sesuaikan volume serta temponya; belum ada pemeriksaan manusia.
+
+## Audio percakapan puzzle — 30 November 2026
+
+- `SoundBank.Sfx.BLIP` memakai ulang `audio/cutscene/sfx_blip.wav` saat teks dialog diketik, dan mengikuti mute yang sama.
+- [ ] Dengarkan blip saat membaca dialog panjang dan sesuaikan volumenya; belum ada pemeriksaan manusia.

@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 /**
  * Input handler uniting smooth WASD exploration, [Esc]/[E] keyboard focus isolation,
- * and direct pointer click / hover on the Bio-Dome Rover in world coordinates.
+ * direct pointer click / hover on the Bio-Dome Rover in world coordinates, and wheel zoom / right-drag pan.
  */
 public final class HabitatInput extends InputAdapter {
     private final HabitatWorld world;
@@ -21,6 +21,7 @@ public final class HabitatInput extends InputAdapter {
     private final HabitatUi ui;
     private final Supplier<RunCoordinator.View> viewSupplier;
     private final HabitatRenderer renderer;
+    private final FollowCamera camera;
 
     private final Set<Integer> held = new HashSet<>();
     private final Vector2 stageTmp = new Vector2();
@@ -30,9 +31,11 @@ public final class HabitatInput extends InputAdapter {
     private boolean roverHovered;
     private boolean panelHovered;
     private boolean playerHovered;
+    private boolean panning;
+    private int pointerX, pointerY;
 
     public HabitatInput(HabitatWorld world) {
-        this(world, null, null, null, null);
+        this(world, null, null, null, null, null);
     }
 
     public HabitatInput(
@@ -40,13 +43,55 @@ public final class HabitatInput extends InputAdapter {
         Viewport worldViewport,
         HabitatUi ui,
         Supplier<RunCoordinator.View> viewSupplier,
-        HabitatRenderer renderer
+        HabitatRenderer renderer,
+        FollowCamera camera
     ) {
         this.world = world;
         this.worldViewport = worldViewport;
         this.ui = ui;
         this.viewSupplier = viewSupplier;
         this.renderer = renderer;
+        this.camera = camera;
+    }
+
+    /** Map controls work while exploring and coding, never behind an overlay or dialog. */
+    private boolean mapControlsEnabled() {
+        return camera != null && worldViewport != null && world.mode() != HabitatWorld.Mode.INSPECTION
+            && (ui == null || !ui.hasOpenOverlay());
+    }
+
+    private boolean isPointerOverWorld(int screenX, int screenY) {
+        return ui == null || !isPointerOverUi(screenX, screenY);
+    }
+
+    @Override
+    public boolean scrolled(float amountX, float amountY) {
+        if (!mapControlsEnabled() || !isPointerOverWorld(pointerX, pointerY)) return false;
+        unprojectToWorld(pointerX, pointerY);
+        camera.zoomAt(amountY, worldTmp.x, worldTmp.y, worldViewport.getWorldWidth(), worldViewport.getWorldHeight());
+        return true;
+    }
+
+    @Override
+    public boolean touchDragged(int screenX, int screenY, int pointer) {
+        int dx = screenX - pointerX, dy = screenY - pointerY;
+        pointerX = screenX;
+        pointerY = screenY;
+        if (!panning) return false;
+        if (!mapControlsEnabled()) {
+            panning = false;
+            return false;
+        }
+        float worldPerPixel = worldViewport.getWorldWidth() * camera.zoom() / Math.max(1, worldViewport.getScreenWidth());
+        camera.pan(-dx * worldPerPixel, dy * worldPerPixel, worldViewport.getWorldWidth(), worldViewport.getWorldHeight());
+        return true;
+    }
+
+    @Override
+    public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+        if (button != Buttons.RIGHT || !panning) return false;
+        panning = false;
+        return true;
     }
 
     public boolean isRoverHovered() { return roverHovered; }
@@ -72,6 +117,13 @@ public final class HabitatInput extends InputAdapter {
         }
         if (world.mode() == HabitatWorld.Mode.EXPLORING && ui != null && ui.isEmoteMenuOpen() && isMovementKey(keycode)) {
             ui.closeEmoteMenu();
+        }
+        if (keycode == Keys.SPACE && world.mode() == HabitatWorld.Mode.EXPLORING && (ui == null || !ui.hasOpenOverlay())) {
+            if (ui != null) ui.closeEmoteMenu();
+            if (camera != null) camera.followPlayer();
+            playerHovered = false;
+            if (fresh) world.jump(); // Holding the key does not repeat the jump.
+            return true;
         }
         if (keycode == Keys.E && world.mode() == HabitatWorld.Mode.EXPLORING) {
             if (ui != null && ui.isEmoteMenuOpen()) ui.closeEmoteMenu();
@@ -102,6 +154,12 @@ public final class HabitatInput extends InputAdapter {
 
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+        pointerX = screenX;
+        pointerY = screenY;
+        if (button == Buttons.RIGHT) {
+            panning = mapControlsEnabled() && isPointerOverWorld(screenX, screenY);
+            return panning;
+        }
         if (button != Buttons.LEFT || worldViewport == null || world.mode() != HabitatWorld.Mode.EXPLORING) {
             return false;
         }
@@ -149,6 +207,8 @@ public final class HabitatInput extends InputAdapter {
 
     @Override
     public boolean mouseMoved(int screenX, int screenY) {
+        pointerX = screenX;
+        pointerY = screenY;
         if (worldViewport == null || world.mode() != HabitatWorld.Mode.EXPLORING) {
             roverHovered = false;
             panelHovered = false;
@@ -191,12 +251,17 @@ public final class HabitatInput extends InputAdapter {
             rx = pos.x();
             ry = pos.y();
         }
-        return HabitatWorld.isRoverHit(worldX, worldY, rx, ry, viewSupplier == null ? 2 : viewSupplier.get().puzzle().columns());
+        int cols = viewSupplier == null ? 2 : viewSupplier.get().puzzle().columns();
+        int rows = viewSupplier == null ? 1 : viewSupplier.get().puzzle().rows();
+        return HabitatWorld.isRoverHit(worldX, worldY, rx, ry, cols, rows);
     }
 
     public void update(float delta) {
         int horizontal = axis(Keys.D, Keys.RIGHT) - axis(Keys.A, Keys.LEFT);
         int vertical = axis(Keys.W, Keys.UP) - axis(Keys.S, Keys.DOWN);
+        if (camera != null && world.mode() == HabitatWorld.Mode.EXPLORING && (horizontal != 0 || vertical != 0)) {
+            camera.followPlayer();
+        }
         world.move(horizontal, vertical, delta);
     }
 
@@ -204,6 +269,7 @@ public final class HabitatInput extends InputAdapter {
 
     public void clear() {
         held.clear();
+        panning = false;
         suppressInteractionText = false;
         roverHovered = false;
         panelHovered = false;

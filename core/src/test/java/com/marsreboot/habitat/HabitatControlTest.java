@@ -13,6 +13,9 @@ public final class HabitatControlTest {
         interactionsFocusAndRoverClick();
         emotePlaybackAndCharacterHitTest();
         followCameraFramingAndClamping();
+        cameraZoomPanAndReset();
+        marsJumpPhysics();
+        marsJumpRules();
         inputEdges();
         System.out.println("PASS: " + passed + " habitat control assertions (no OpenGL).");
     }
@@ -249,7 +252,181 @@ public final class HabitatControlTest {
         check(GARDEN.x() >= terminalViewLeft && GARDEN.right() <= terminalViewRight,
             "smart terminal framing keeps Bio-Dome GARDEN comfortably inside viewport");
         check(GARDEN.centerX() > cam.camX(),
-            "smart terminal framing places Bio-Dome on right half away from left terminal");
+            "smart terminal framing keeps Bio-Dome in the gap between the windows");
+    }
+
+    private static void cameraZoomPanAndReset() {
+        for (float[] view : new float[][]{{CAMERA_WIDTH, CAMERA_HEIGHT}, {1067f, 600f}, {960f, 720f}, {2133f, 600f}}) {
+            float w = view[0], h = view[1];
+            HabitatWorld world = new HabitatWorld();
+            FollowCamera cam = new FollowCamera();
+            cam.update(world, 0f, w, h, true);
+            insideMap(cam, w, h, "initial view");
+
+            cam.zoomAt(-50f, WIDTH * 0.5f, HEIGHT * 0.5f, w, h);
+            cam.update(world, 0.1f, w, h, true);
+            near(cam.zoom(), Math.min(FollowCamera.MIN_ZOOM, FollowCamera.maxZoom(w, h)), 0.001f, "nearest zoom limited");
+            cam.zoomAt(50f, 900f, 500f, w, h);
+            cam.update(world, 0.1f, w, h, true);
+            near(cam.zoom(), FollowCamera.maxZoom(w, h), 0.001f, "farthest zoom limited");
+            insideMap(cam, w, h, "farthest view");
+            cam.pan(5000f, -5000f, w, h);
+            cam.update(world, 0.1f, w, h, true);
+            insideMap(cam, w, h, "extreme pan");
+        }
+
+        float w = CAMERA_WIDTH, h = CAMERA_HEIGHT;
+        HabitatWorld world = new HabitatWorld();
+        FollowCamera cam = new FollowCamera();
+        cam.update(world, 0f, w, h, true);
+        cam.pan(300f, 100f, w, h);
+        cam.update(world, 0.1f, w, h, false);
+        float pointX = cam.camX() + 120f, pointY = cam.camY() - 60f;
+        float fractionX = (pointX - cam.camX()) / (w * cam.zoom());
+        float fractionY = (pointY - cam.camY()) / (h * cam.zoom());
+        cam.zoomAt(-2f, pointX, pointY, w, h);
+        cam.update(world, 1f / 60f, w, h, false);
+        check(cam.zoom() < 1f && cam.zoom() > 0.6f, "zoom moves smoothly");
+        near(cam.camX() + fractionX * w * cam.zoom(), pointX, 0.05f, "cursor point stays put while zooming (x)");
+        near(cam.camY() + fractionY * h * cam.zoom(), pointY, 0.05f, "cursor point stays put while zooming (y)");
+        for (int i = 0; i < 120; i++) cam.update(world, 1f / 60f, w, h, false);
+        near(cam.camX() + fractionX * w * cam.zoom(), pointX, 0.05f, "cursor point stays put after zooming");
+
+        float heldX = cam.camX(), heldZoom = cam.zoom();
+        for (int i = 0; i < 60; i++) cam.update(world, 1f / 60f, w, h, false);
+        near(cam.camX(), heldX, 0.01f, "manual view stays until the player moves");
+        cam.followPlayer();
+        cam.update(world, 0.1f, w, h, true);
+        check(cam.camX() < heldX, "walking returns the view to the astronaut");
+        near(cam.zoom(), heldZoom, 0.001f, "walking keeps the zoom");
+
+        cam.pan(200f, 0f, w, h);
+        world.openRoverTerminal();
+        cam.update(world, 0.1f, w, h, true);
+        near(cam.camX(), GARDEN.centerX(), w * 0.1f, "code mode clears the manual pan and frames the Bio-Dome");
+        near(cam.zoom(), heldZoom, 0.001f, "code mode keeps the zoom");
+        cam.pan(-150f, 0f, w, h);
+        cam.resetView();
+        cam.update(world, 0.1f, w, h, true);
+        near(cam.zoom(), 1f, 0.001f, "reset restores the default zoom");
+        near(cam.camX(), GARDEN.centerX(), w * 0.1f, "reset restores the automatic target");
+
+        cam.zoomAt(Float.NaN, 1f, 1f, w, h);
+        cam.pan(Float.NaN, Float.POSITIVE_INFINITY, w, h);
+        cam.update(world, 0.1f, w, h, true);
+        insideMap(cam, w, h, "invalid input ignored");
+
+        FollowCamera resized = new FollowCamera();
+        resized.update(world, 0f, 2133f, 600f, true);
+        resized.update(world, 0f, w, h, true);
+        near(resized.zoom(), 1f, 0.001f, "default zoom returns after a very wide window");
+    }
+
+    private static void insideMap(FollowCamera cam, float w, float h, String message) {
+        float halfW = w * cam.zoom() * 0.5f, halfH = h * cam.zoom() * 0.5f;
+        check(cam.camX() - halfW >= -0.1f && cam.camX() + halfW <= WIDTH + 0.1f
+            && cam.camY() - halfH >= -0.1f && cam.camY() + halfH <= HEIGHT + 0.1f,
+            message + " stays inside the map at " + w + "x" + h);
+    }
+
+    private static void marsJumpPhysics() {
+        near(MARS_GRAVITY, 3.71f, 0.001f, "Mars gravity in m/s2");
+        float expectedHeight = JUMP_SPEED * JUMP_SPEED / (2f * MARS_GRAVITY) * UNITS_PER_METER;
+        float expectedTime = 2f * JUMP_SPEED / MARS_GRAVITY;
+        for (int fps : new int[]{30, 60, 144}) {
+            HabitatWorld world = new HabitatWorld();
+            check(world.jump() && world.isAirborne(), "jump starts from the ground");
+            float peak = 0f, time = 0f;
+            while (world.isAirborne() && time < 5f) {
+                world.move(0, 0, 1f / fps);
+                time += 1f / fps;
+                peak = Math.max(peak, world.jumpHeight());
+            }
+            near(peak, expectedHeight, 0.1f, "peak height follows Mars gravity at " + fps + " FPS");
+            near(time, expectedTime, 1f / fps + 0.02f, "air time follows Mars gravity at " + fps + " FPS");
+            check(world.jumpHeight() == 0f && world.landingCount() == 1, "lands exactly once on the ground");
+        }
+        HabitatWorld slowFrame = new HabitatWorld();
+        slowFrame.jump();
+        slowFrame.move(0, 0, 5f);
+        check(!slowFrame.isAirborne() && slowFrame.jumpHeight() == 0f, "one long frame still lands safely");
+    }
+
+    private static void marsJumpRules() {
+        HabitatWorld world = new HabitatWorld();
+        float groundX = world.x(), groundY = world.y();
+        world.jump();
+        world.move(0, 0, 0.4f);
+        check(world.x() == groundX && world.y() == groundY, "a standing jump keeps the ground position");
+        float height = world.jumpHeight();
+        check(!world.jump(), "no second jump in the air");
+        world.move(0, 0, 0.01f);
+        check(world.jumpHeight() > height, "an air press does not restart the jump");
+        Box body = world.playerBounds();
+        check(!world.isPlayerHit(body.centerX(), body.centerY()), "emote menu cannot open in the air");
+        world.playEmote(Emote.WAVE);
+        check(!world.isEmoting(), "emotes wait until landing");
+        world.move(0, 0, 2f);
+        check(world.landingCount() == 1 && !world.isAirborne(), "an early air press is forgotten");
+
+        // A press just before landing jumps again once; a press while standing needs a new key press.
+        HabitatWorld buffered = new HabitatWorld();
+        buffered.jump();
+        buffered.move(0, 0, 2f * JUMP_SPEED / MARS_GRAVITY - 0.08f);
+        check(buffered.isAirborne() && !buffered.jump(), "still just above the ground");
+        buffered.move(0, 0, 0.15f);
+        check(buffered.isAirborne() && buffered.landingCount() == 1, "late press jumps right after landing");
+        buffered.move(0, 0, 3f);
+        check(!buffered.isAirborne() && buffered.landingCount() == 2, "late press is used only once");
+
+        HabitatWorld emoting = new HabitatWorld();
+        emoting.playEmote(Emote.REST);
+        emoting.jump();
+        check(!emoting.isEmoting(), "jumping cancels an emote");
+
+        HabitatWorld running = new HabitatWorld();
+        running.move(1, 0, 0.6f);
+        float speed = running.vx();
+        running.jump();
+        running.move(0, 0, 0.5f);
+        near(running.vx(), speed, 0.5f, "momentum carries through the air");
+        running.move(-1, 0, 0.1f);
+        check(running.vx() > 0f && running.vx() < speed, "air control is limited");
+        running.move(0, 0, 3f);
+        check(!running.isAirborne() && running.currentSpeed() == 0f, "normal braking returns after landing");
+
+        // Jumping never passes through a building.
+        HabitatWorld wall = nearPanel();
+        Box panel = Facility.PANEL.bounds;
+        check(wall.y() < panel.top() && wall.y() + PLAYER_HEIGHT > panel.y(), "starts level with the panel wall");
+        for (int i = 0; i < 4; i++) {
+            check(wall.jump(), "jump toward the wall");
+            wall.move(1, 0, 2f);
+        }
+        near(wall.x() + PLAYER_WIDTH, panel.x(), 0.01f, "jump stops at the building wall");
+
+        HabitatWorld coding = new HabitatWorld();
+        coding.jump();
+        coding.move(0, 0, 0.3f);
+        coding.openRoverTerminal();
+        check(!coding.jump(), "no jump while coding");
+        coding.move(1, 1, 2f);
+        check(!coding.isAirborne() && coding.jumpHeight() == 0f, "opening the editor in the air still lands");
+
+        HabitatWorld keyed = new HabitatWorld();
+        HabitatInput input = new HabitatInput(keyed);
+        check(input.keyDown(Keys.SPACE) && keyed.isAirborne(), "Space jumps");
+        input.update(2f);
+        check(!keyed.isAirborne(), "lands again");
+        input.keyDown(Keys.SPACE);
+        check(!keyed.isAirborne(), "holding Space does not repeat the jump");
+        input.keyUp(Keys.SPACE);
+        input.keyDown(Keys.SPACE);
+        check(keyed.isAirborne(), "a new Space press jumps again");
+        input.keyUp(Keys.SPACE);
+        input.update(2f);
+        keyed.openRoverTerminal();
+        check(!input.keyDown(Keys.SPACE) && !keyed.isAirborne(), "Space reaches the editor while coding");
     }
 
     private static void inputEdges() {

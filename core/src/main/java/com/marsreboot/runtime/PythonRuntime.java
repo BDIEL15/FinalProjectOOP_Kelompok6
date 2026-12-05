@@ -18,6 +18,8 @@ import static com.marsreboot.runtime.RuntimeProtocol.*;
 
 /** One isolated CPython process per run. Isolation is lifecycle separation, not a security sandbox. */
 public final class PythonRuntime implements Bridge {
+    /** Extra sensor calls still run and count; they are only left out of the replay. */
+    private static final int MAX_REPLAY_SENSORS = 64;
     private final Path executable;
     private final long startupMillis, computeMillis;
     public PythonRuntime(Path executable) { this(executable, 15_000, 5_000); }
@@ -63,7 +65,7 @@ public final class PythonRuntime implements Bridge {
         for (int index = 0; index < puzzle.scenarioCount(); index++) {
             last = executeScenario(puzzle,index,source,generation,cancelled,readyCallback);
             // Keep one bounded output log for the run, not one full log per scenario.
-            scenarios.add(new Scenario(puzzle.scenarioId(index),new Execution(last.status(),last.snapshot(),last.trace(),"",last.message(),last.reusable())));
+            scenarios.add(new Scenario(puzzle.scenarioId(index),new Execution(last.status(),last.snapshot(),last.trace(),"",last.message(),last.reusable(),List.of(),last.steps())));
             output.append("[" + puzzle.scenarioId(index) + "]\n" + last.output());
             totalActions += last.snapshot().actionCount(); totalWater += last.snapshot().waterUsed();
             if (last.status() != Status.SUCCESS || cancelled.get() || !last.reusable()) break;
@@ -79,6 +81,9 @@ public final class PythonRuntime implements Bridge {
         RobotSimulation simulation = new RobotSimulation(puzzle.fixture(scenarioIndex));
 
         List<Snapshot> trace = new ArrayList<>();
+        List<ReplayStep> steps = new ArrayList<>();
+        int replaySensors = 0;
+        long sourceLines = source.lines().count();
         Output output = new Output();
         Process process = null;
         Path scratch = null;
@@ -162,7 +167,7 @@ public final class PythonRuntime implements Bridge {
                             case "harvest" -> command = new HarvestCommand();
                             case "can_harvest" -> result = new JsonValue(simulation.canHarvest());
                             case "water", "needs_water" -> {
-                                if (!puzzle.watering()) throw new IOException("API air hanya tersedia pada P4.");
+                                if (!puzzle.watering()) throw new IOException("API air hanya tersedia pada puzzle irigasi.");
                                 if (name.equals("water")) command = new WaterCommand();
                                 else result = new JsonValue(simulation.needsWater());
                             }
@@ -175,7 +180,11 @@ public final class PythonRuntime implements Bridge {
                         if (command != null) {
                             result = new JsonValue(command.execute(simulation));
                             if (trace.size() >= 256) { status = Status.LIMIT_EXCEEDED; throw new IOException("Trace penuh."); }
-                            trace.add(simulation.snapshot());
+                            Snapshot acted = simulation.snapshot();
+                            trace.add(acted); steps.add(new ReplayStep(acted,replayLine(payload,sourceLines),true));
+                        } else if (replaySensors < MAX_REPLAY_SENSORS) {
+                            replaySensors++;
+                            steps.add(new ReplayStep(simulation.snapshot(),replayLine(payload,sourceLines),false));
                         }
                         JsonValue response = object(); response.addChild("requestId",new JsonValue(requestId));
                         response.addChild("ok",new JsonValue(true)); response.addChild("value",result);
@@ -225,7 +234,15 @@ public final class PythonRuntime implements Bridge {
         else if (timedOut.get()) { status = Status.TIMEOUT; message = "Batas waktu Python terlampaui; periksa kondisi berhenti loop."; }
         if (!reusable) { status = Status.ERROR; message = "Proses Python belum berhenti. Tutup game sebelum mencoba lagi."; }
         if (status == Status.ERROR && stderr.size() > 0) message += "\n" + stderr.toString(StandardCharsets.UTF_8);
-        return new Execution(status,simulation.snapshot(),trace,output.text(),message,reusable);
+        return new Execution(status,simulation.snapshot(),trace,output.text(),message,reusable,List.of(),steps);
+    }
+
+    /** The optional line only drives highlighting; unusable values never affect simulation or scoring. */
+    private static int replayLine(JsonValue payload, long sourceLines) {
+        JsonValue line = payload.get("line");
+        if (line == null || !line.isLong()) return 0;
+        long value = line.asLong();
+        return value >= 1 && value <= sourceLines ? (int) value : 0;
     }
 
     private static void write(Process process, String frame, int limit) throws IOException {

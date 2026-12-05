@@ -272,15 +272,16 @@ Satu frame `HabitatScreen.render()` mengikuti urutan tetap; renderer tidak mengh
 flowchart TD
     A["HabitatInput.update()<br/>gerak astronaut, hover, klik rover"] --> B["RunCoordinator.update()<br/>poll hasil worker, replay snapshot"]
     B --> C["HabitatUi.sync()<br/>status, output, tombol Run/Stop/Reset"]
-    C --> D["FollowCamera.update()<br/>kamera mengikuti pemain"]
+    C --> D["FollowCamera.update()<br/>ikuti pemain, zoom, geser"]
     D --> E["HabitatRenderer.draw()<br/>dunia + robot dari View"]
     E --> F["HabitatUi.draw()<br/>Scene2D stage"]
 ```
 
-*   [`HabitatWorld`](core/src/main/java/com/marsreboot/habitat/HabitatWorld.java): posisi astronaut, collision, dan interaksi dasar.
-*   [`HabitatInput`](core/src/main/java/com/marsreboot/habitat/HabitatInput.java) + [`FollowCamera`](core/src/main/java/com/marsreboot/habitat/FollowCamera.java): kontrol WASD/panah, E untuk interaksi, klik rover; reduced motion dihormati.
-*   [`HabitatUi`](core/src/main/java/com/marsreboot/habitat/HabitatUi.java): panel inspeksi, terminal editor, pemilih puzzle, log, dan pengaturan.
-*   [`PythonEditing`](core/src/main/java/com/marsreboot/habitat/PythonEditing.java) + [`PythonCodeArea`](core/src/main/java/com/marsreboot/habitat/PythonCodeArea.java): bantuan mengetik di editor.
+*   [`HabitatWorld`](core/src/main/java/com/marsreboot/habitat/HabitatWorld.java): posisi astronaut, lompatan dengan gravitasi Mars, collision, dan interaksi dasar.
+*   [`HabitatInput`](core/src/main/java/com/marsreboot/habitat/HabitatInput.java) + [`FollowCamera`](core/src/main/java/com/marsreboot/habitat/FollowCamera.java): kontrol WASD/panah, E untuk interaksi, klik rover, scroll untuk zoom, dan tahan klik kanan untuk menggeser peta; reduced motion dihormati.
+*   [`HabitatUi`](core/src/main/java/com/marsreboot/habitat/HabitatUi.java): panel inspeksi, jendela Kode/Misi/Output, HUD, dan pengaturan.
+*   [`MarsWindow`](core/src/main/java/com/marsreboot/habitat/MarsWindow.java): jendela yang bisa digeser, diubah ukurannya, diminimalkan, dan ditutup.
+*   [`PythonEditing`](core/src/main/java/com/marsreboot/habitat/PythonEditing.java) + [`PythonCodeArea`](core/src/main/java/com/marsreboot/habitat/PythonCodeArea.java): bantuan mengetik, nomor baris, dan sorotan replay; [`PythonSyntax`](core/src/main/java/com/marsreboot/habitat/PythonSyntax.java) untuk warna sintaks.
 *   [`SoundBank`](core/src/main/java/com/marsreboot/habitat/SoundBank.java): efek suara game; panduan dan pekerjaan audio terbuka di [AUDIO](docs/mars/AUDIO.md).
 
 ---
@@ -317,13 +318,21 @@ sequenceDiagram
 
 ## 10. Cara Bermain: Puzzle P1–P4 & Editor Python
 
-Dari Home, masuk/daftar akun atau pilih bermain sebagai tamu, lalu **Mulai misi**. Di habitat, dekati terminal atau klik Rover untuk membuka editor. **Run** menjalankan kode, **Stop** menghentikan program, **Reset** memulihkan fixture tanpa menghapus draf, **Esc** menutup terminal. **[M]** membuka Peta Misi (rekor pribadi dan **Muat skor** untuk papan skor P1). Draf dan progres disimpan per puzzle selama sesi, belum lintas restart. Target lengkap 9 puzzle dalam 3 misi; saat ini P1–P4 tersedia.
+Dari Home, masuk/daftar akun atau pilih bermain sebagai tamu, lalu **Mulai misi**. Di habitat, dekati terminal atau klik Rover untuk membuka editor. **Run** menjalankan kode, **Stop** menghentikan program, **Reset** memulihkan fixture tanpa menghapus draf, **Esc** menutup mode kode. Jendela **Misi** berisi tab puzzle, tujuan, fungsi, dan petunjuk; **Output** berisi hasil, `print`, dan error. Keduanya bisa dibuka lagi dari tombol di bawah layar. Saat replay, baris yang memanggil aksi atau sensor rover disorot. **[M]** membuka Peta Misi (rekor pribadi dan **Muat skor** untuk papan skor P1). Draf dan progres disimpan per puzzle selama sesi, belum lintas restart. Target lengkap 9 puzzle dalam 3 misi; saat ini P1–P4 tersedia.
 
 | Tombol | Aksi |
 | --- | --- |
 | WASD / panah | Bergerak |
+| Spasi | Melompat (saat menjelajah) |
+| Spasi / Enter / klik | Melanjutkan cutscene atau dialog |
+| Esc | Melewati cutscene atau dialog |
+| Cerita (dock bawah) | Memutar ulang dialog puzzle aktif |
 | E | Berinteraksi dengan terminal atau objek |
 | Esc | Menutup panel atau editor |
+| Scroll di area peta | Zoom ke arah kursor |
+| Scroll di jendela | Menggulir isi jendela |
+| Tahan klik kanan | Menggeser peta |
+| Reset view | Mengembalikan zoom dan posisi kamera |
 | M | Membuka Peta Misi dan papan skor |
 
 | Puzzle | Konsep | Batas aksi | Referensi |
@@ -422,7 +431,7 @@ Lalu dari root clone pada Windows:
 
 ## 12. Status & Progres Pengerjaan
 
-Pembaruan: **23 November 2026** (gabungan branch P1–P4 dan backend/Home). Python 3.15.2 disertakan pada ZIP Windows. Puzzle 5–9, save lintas restart, papan skor lintas komputer dan komputer kedua belum selesai. Handoff terakhir di [TASKS](TASKS.md) dan bukti di [VERIFICATION](VERIFICATION.md) menjadi acuan.
+Pembaruan: **30 November 2026** (perbaikan bug + puzzle tambahan `B1 — Akar Kebun`). P1–P5 dan B1 terhubung ke terminal Python nyata, dialog, cutscene, dan worker backend non-blocking; P6–P9, save lintas restart, playtest manusia, `bundleWindows` terbaru, dan komputer kedua belum selesai. Handoff terakhir di [TASKS](TASKS.md) dan bukti di [VERIFICATION](VERIFICATION.md) menjadi acuan.
 
 **Legenda:** ✅ selesai untuk cakupan tertulis · 🟡 sebagian · ⬜ belum selesai/menunggu keputusan · ⛔ terhambat.
 

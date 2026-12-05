@@ -70,6 +70,8 @@ Pemilik LIFE/PROTO/RUN: peran 1; SAVE: integrasi peran 1/4. Uji fake memudahkan 
 | UI-05 | Kontras, indikator nonwarna, reduced motion, audio | Ukur warna aktual; state terbaca tanpa warna; motion tidak mengubah skor. |
 | UI-06 | Home, login/daftar, mulai sebagai tamu, setelan dan papan skor Home/Peta Misi | Alur jelas, pilihan setelan tersimpan, papan skor bisa dimuat ulang setelah skor baru dikirim, layout tidak terpotong. |
 | UI-07 | Tombol Keluar kanan atas dan tutup jendela dari Home/habitat; navigasi keyboard pada dialog | Tombol Keluar/X/Alt+F4 membuka konfirmasi; Lanjut bermain/Esc membatalkan, Keluar menutup game; dialog memblokir input gameplay dan tidak menghapus skor yang sudah tersimpan. |
+| UI-08 | Cutscene pembuka: misi pertama, misi kedua, putar ulang, Spasi/klik/Esc/Lewati, Kurangi Animasi, mute, 960×600 dan 1280×720 | Otomatis hanya sekali; putar ulang kembali ke Home; skip selesai sekali; teks terbaca; audio mengikuti mute dan berhenti saat pindah layar. Otomatis: `:core:cutsceneTest` dan `:lwjgl3:cutsceneDesktopTest` (audio dimatikan). Audio dan tempo perlu diperiksa manusia. |
+| UI-09 | Percakapan P1–P5: pembuka, gagal, sukses, pindah puzzle cepat, Cerita, Spasi/klik/Esc, konfirmasi keluar, Kurangi Animasi, mute, 960×600 dan 1280×720 | Pembuka dan penutup masing-masing otomatis sekali per sesi; tidak ada penutup setelah gagal; urutan benar; teks muat; draf, fokus editor, dan progres tetap. Otomatis: `:core:dialogueTest` dan `:lwjgl3:dialogueDesktopTest` (audio dimatikan; P1 memakai Python nyata). Cerita, tempo, dan pemahaman pemula perlu diperiksa manusia. |
 | BUILD-01 | Paket desktop pada komputer kedua | Login, satu puzzle, Stop, dan skor berjalan dengan panduan prasyarat; catat OS/runtime/backend. |
 | OOP-01 | Demo empat pilar dan minimal enam pattern | Relasi kelas dan perilaku nyata; cocok dengan materi kelas/aslab, bukan nama saja. |
 | ASSET-01 | Manifest dan kredit | Asal/lisensi/ukuran/versi jelas; aset terbaca pada skala game. |
@@ -142,3 +144,25 @@ Regresi setelah perubahan Command/Strategy juga harus menjalankan core:patternTe
 waterSimulationTest (ikut core check): sensor, petak dry/lembap, pemborosan air, air habis, biaya gagal, immutable snapshot/fixture, Reset, referensi, batas aksi/request, target invalid dan panen tidak memenuhi goal irigasi. waterPuzzleTest (opt-in, CPython nyata): dua skenario dari source sama, namespace/air/fixture baru, hardcode lolos A gagal B, fail-fast, error/Stop/timeout skenario kedua, batas output gabungan dan penolakan frame lintas skenario.
 
 Coordinator diuji pada replay: pertama saja tidak memberi progres, Stop di antaranya, Reset ke fixture awal, kegagalan kedua tanpa completion, dan metrik total setelah sukses. Desktop test memakai pemilih P4, hardcode gagal, warna/label dry/lembap, air reset, replay kedua, agregasi 10 aksi/4 air serta draf/progres P3/P4. Paket final diuji dari folder spasi dengan JAR/Python ZIP dan PATH tanpa Python sistem. Ini bukan bukti komputer fisik kedua atau playtest manusia.
+
+## 12. Jendela, editor berwarna, sorotan replay dan zoom
+
+- `controlTest`: batas zoom/geser di beberapa rasio, titik kursor tetap saat zoom, reset, ganti mode, input tidak valid, resize, dan Kurangi Animasi.
+- `editorTest`: token sintaks, string/komentar yang belum selesai, dan cakupan teks penuh.
+- `runtimeTest`, `pythonIntegrationTest`, `waterPuzzleTest`: baris aksi/sensor, loop, fungsi buatan pemain, nilai baris tidak valid, batas 64 sensor pada replay, Stop/Reset, dan ganti skenario. Hasil serta jumlah panggilan tidak berubah.
+- `desktopSmokeTest`: scroll dan drag klik kanan melalui input game, klik Rover saat zoom berubah, overlay, Reset view, resize.
+- `puzzleDesktopTest`: geser/minimize/tutup/buka jendela, scroll panel, resize, jarak dan nomor baris terlipat, posisi kursor editor, sorotan replay P4, serta alur P1–P5.
+- **Manual:** mouse dan touchpad fisik, keterbacaan, kecocokan sorotan dengan gerak rover, dan pixel yang berkedip saat kamera bergerak atau di-zoom. Screenshot otomatis tidak membuktikan kondisi bergerak.
+
+## 13. Lompatan astronaut
+
+- `controlTest`: tinggi dan durasi pada 30/60/144 FPS, frame panjang, satu kali mendarat, tidak ada lompatan ganda, tekanan sebelum mendarat, momentum dan kendali udara, dinding, emote, membuka editor di udara, tahan Spasi, dan Spasi di mode kode.
+- `desktopSmokeTest`: Spasi melalui input game, puncak, kamera diam, overlay, Kurangi Animasi, dan Spasi saat mengetik di editor. Screenshot `jump-0` sampai `jump-4` perlu dilihat.
+- **Manual:** rasa lompatan dengan keyboard fisik, lompat sambil berjalan ke empat arah, dan suara. Setelah dialog digabung, pastikan Spasi hanya melanjutkan dialog dan tidak membuat astronaut melompat.
+
+## 14. Perbaikan bug, server lambat, dan puzzle akar B1 — 30 November 2026
+
+- `:lwjgl3:slowServerDesktopTest` (masuk `verifyDesktopDemo`): server HTTP tiruan `127.0.0.1` berjeda 700 ms/permintaan, menyelesaikan seluruh puzzle (P1–P5, B1) dan membuka `[M]`; memverifikasi frame terlama < 450 ms serta semua skor tiba berurutan dengan ID `code()`, total aksi, dan air yang tepat tanpa mengirim apa pun ke server produksi.
+- `:core:waterPuzzleTest`: menambah uji kegagalan khusus `p5-c`, pesan error API air bukan hardcode P4, serta rangkaian B1 (solusi acuan 25/50 aksi, versi `while` 29/58 aksi, kode hafalan gagal `b1-b`, siram semua gagal `b1-a`, tabrak dinding mengembalikan `False` + 1 aksi, batas 36 aksi, batas 1.024 panggilan API pada 0 aksi, dan syarat buka setelah P5).
+- `:lwjgl3:puzzleDesktopTest`: memverifikasi Peta Misi `[M]` dan tombol `Tutup [Esc]` tetap dalam viewport pada 1280×720, 900×600, 640×480; target sinar panen P2 pada 4 kolom; pesan batas API berbeda dari batas aksi; pemilih B1 (`b1.py`, 6 tab muat di lebar minimum 270, header log B1 tanpa `/ 9`), klik Rover B1 di `(3,4)` grid 7×5, serta penyelesaian B1 penuh.
+- `:core:dialogueTest` & `:lwjgl3:dialogueDesktopTest`: otomatis memverifikasi naskah, glyph, batas panjang, dan pemutaran dialog `B1`.

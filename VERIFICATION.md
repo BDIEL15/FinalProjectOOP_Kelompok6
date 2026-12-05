@@ -363,3 +363,81 @@ Paket sesudah polish §19 (23 November 2026): `.\gradlew.bat --offline :lwjgl3:b
 | `curl` ke backend: csrf → register → login → `POST /api/scores` (P1, 3 aksi) → `me/best` → `leaderboard` | PASS, semua HTTP 200; papan skor menampilkan akun uji peringkat 1 | Akun uji di database H2 clone sementara; bukan uji multiakun/isolasi. |
 
 Belum dibuktikan: alur Title → Home → login → P1 → simpan skor dari dalam game, suara terdengar, komputer kedua, playtest manusia.
+
+## 21. Cutscene pembuka — 30 November 2026
+
+| Pemeriksaan aktual | Hasil | Batas |
+| --- | --- | --- |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | PASS (exit 0): cutscene 598, kontrol 59, editor 25, pattern 66, robot 81, protokol 33, air 21, progres P1–P3 23, Python 33, P4–P5 40, desktop 30, puzzle desktop 109, title screen | Satu komputer Windows. |
+| `cutsceneDesktopTest` pada 960×600 dan 1280×720 | PASS, 28 pemeriksaan per ukuran: 8 shot, klik, Spasi, Esc, Lewati, resize, selesai sekali, Home → cutscene → Habitat, misi kedua tanpa cutscene, putar ulang → Home, tanpa error OpenGL | Audio dimatikan. Preferences tes terpisah. Waktu dimajukan lewat kode, bukan ditonton penuh. |
+| Screenshot ditinjau Claude (sebagian, mencakup semua shot dan Home) | Diperbaiki: badai di luar layar, bangunan melayang, partikel roket salah posisi, tepi bergerigi, dan Home terpotong karena tombol baru | Tidak semua screenshot mode kurangi animasi ditinjau; bukan playtest manusia. |
+| Isi `MarsReboot-1.0.0.jar` | 23 file cutscene (9 PNG, 12 WAV, 2 JSON) | JAR belum dijalankan; `bundleWindows` belum dibuat ulang. |
+
+Belum dibuktikan: audio saat didengar, tempo 80 detik saat ditonton penuh, komputer kedua, playtest manusia, dan persetujuan tim. Lisensi gambar AI serta aturan praktikum belum dicek. Varian potret bicara/kedip belum dibuat.
+
+## 22. Percakapan puzzle P1–P5 — 30 November 2026
+
+| Pemeriksaan aktual | Hasil | Batas |
+| --- | --- | --- |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | PASS (exit 0): dialog 2957, dialog desktop 290/287, cutscene 598 + 28 per ukuran, kontrol 59, editor 25, pattern 66, robot 81, protokol 33, air 21, progres P1–P3 23, Python 33, P4–P5 40, desktop 30, puzzle desktop 109, title screen | Satu komputer Windows. Dijalankan sebelum dua pemeriksaan desktop di baris berikutnya ditambahkan; setelah itu hanya kode tes dialog yang berubah. |
+| `dialogueDesktopTest` setelah tes ditambah | PASS: 317 (1280×720) dan 319 (960×600). Jumlahnya bergantung pada banyaknya frame selama Python berjalan. Mencakup P1 dengan Python nyata dari pembuka sampai penutup lalu pembuka P2, kunci input, draf dan fokus editor, konfirmasi keluar, putar ulang, terminal terkecil, Kurangi Animasi (dengan pembanding mode normal), dan semua baris P1–P5 muat | Audio dimatikan. Hanya P1 yang diselesaikan dengan dialog menyala; P2–P5 dicek lewat logika pemicu dan tampilan tiap baris. |
+| 66 screenshot cutscene sebelum dan sesudah kode bersama dipindahkan | Sama persis, piksel demi piksel | Momen yang diambil tes, bukan seluruh 80 detik. |
+| Screenshot dialog ditinjau Claude (sebagian, mencakup P1–P5) | Diperbaiki: tombol Lewati menimpa HUD | Pada terminal terkecil, judul lebih pendek dan tombol P1–P5 sedikit terpotong. Bukan playtest manusia. |
+| Isi `MarsReboot-1.0.0.jar` | Memuat naskah, kode overlay, potret, sprite rover, dan blip | JAR belum dijalankan; `bundleWindows` belum dibuat ulang. |
+
+Belum dibuktikan: pemahaman pemula, cerita, humor, tempo, dan blip saat didengar; komputer kedua; persetujuan tim. Potret rover serta animasi bicara/kedip belum dibuat.
+
+## 23. Jendela Kode/Misi/Output, sorotan replay dan zoom — 30 November 2026
+
+Worktree `C:\Users\abdie\MarsReboot-terminal`, branch `abdiel/terminal-zoom`, dasar `66bc4df`, perubahan belum di-commit. Pekerjaan cutscene di folder utama tidak termasuk.
+
+| Pemeriksaan aktual | Hasil | Batas |
+| --- | --- | --- |
+| `.\gradlew.bat --offline verifyDesktopDemo` sebelum perubahan | PASS: kontrol 59, editor 25, protokol 33, Python 33, P4–P5 40, desktop 30, puzzle desktop 109 | Dasar `66bc4df` tanpa cutscene. |
+| `./gradlew --offline verifyDesktopDemo --continue` setelah perubahan kode terakhir | PASS (exit 0): kontrol 92, editor 62, pattern 66, robot 81, protokol 41, air 21, progres P1–P3, Python 44, P4–P5 42, desktop 49, puzzle desktop 160, title screen | Input dikirim lewat `InputProcessor`, bukan perangkat fisik. `build` penuh dan `bundleWindows` tidak dijalankan. |
+| Screenshot 1280×720, 1440×900, 900×600, 640×480, serta zoom terdekat/terjauh | Diperiksa; kontrol tiga jendela terlihat. Di layar sempit jendela menutupi sebagian Bio-Dome | Variasi zoom hanya diperiksa pada 1280×720. Gambar diam saja. |
+
+Screenshot menemukan baris kode yang digambar bertumpuk walaupun tes saat itu lulus. Pemeriksaan jarak baris ditambahkan, gagal sebelum perbaikan, lalu lulus. Tes juga menemukan crash saat editor dikosongkan dan posisi jendela Misi yang salah setelah resize; keduanya sudah diperbaiki. Saat satu tes berjalan, screenshot replay P4 berukuran 2560×1494 dengan zoom berubah; penyebabnya tidak dipastikan, jadi tidak dihitung sebagai bukti ukuran target.
+
+Masalah lama yang belum diubah: isi Peta Misi `[M]` terpotong di atas dan bawah pada 1280×720. Permintaan akun/skor masih berjalan di thread tampilan. Suite desktop membuka papan skor online (hanya membaca) saat server tersedia.
+
+Belum dibuktikan: mouse/touchpad fisik, kedipan pixel saat kamera bergerak, gabungan dengan cutscene, login/simpan skor dari UI baru, komputer kedua, dan playtest manusia.
+
+## 24. Lompatan astronaut dengan gravitasi Mars — 30 November 2026
+
+Worktree dan branch sama dengan §23; perubahan kedua fitur belum di-commit. Angka di bawah menggantikan hasil §23 untuk keadaan kode terbaru.
+
+| Pemeriksaan aktual | Hasil | Batas |
+| --- | --- | --- |
+| `./gradlew --offline verifyDesktopDemo --continue` | PASS (exit 0): kontrol 132, editor 62, pattern 66, robot 81, protokol 41, air 21, progres P1–P3, Python 44, P4–P5 42, desktop 59, puzzle desktop 160, title screen | Input otomatis; keyboard fisik belum dicoba. `build` penuh dan `bundleWindows` tidak dijalankan. |
+| Screenshot lompatan pada 1280×720: tanah, puncak, mendarat, debu | Diperiksa; badan terangkat, bayangan tetap di tanah, efek menekuk terlihat, dan debu tampak tipis | Hanya lompat di tempat menghadap depan. Gambar diam tidak membuktikan kelancaran. |
+
+Pengguna menyatakan hasil §23 sudah cocok sebelum fitur lompat ditambahkan; rincian yang dicoba tidak dicatat. Belum dibuktikan: rasa lompatan, suara, arah lain secara visual, dan gabungan dengan cutscene/dialog. Source dialog di folder utama menerima input lebih dulu dan menahan Spasi, tetapi gabungannya belum dijalankan.
+
+## 25. Gabungan cutscene, dialog, jendela baru, zoom, dan lompatan — 30 November 2026
+
+Pekerjaan folder utama (§21–22) dan worktree UI (§23–24) digabung di folder utama dengan dasar `66bc4df`, belum di-commit. Bagian ini berlaku untuk kode gabungan.
+
+| Pemeriksaan aktual | Hasil | Batas |
+| --- | --- | --- |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | PASS (exit 0): kontrol 132, cutscene 598 + 28 per ukuran, dialog 2964, dialog desktop 339 per ukuran, editor 62, pattern 66, robot 81, protokol 41, air 21, progres P1–P3 23, Python 44, P4–P5 42, desktop 59, puzzle desktop 160, title screen | Satu komputer Windows; audio dimatikan di tes cutscene dan dialog; input otomatis. |
+| Tes tambahan untuk gabungan | PASS: Spasi untuk dialog tidak memicu lompatan dan Spasi berikutnya melompat; scroll tidak mengubah zoom di balik dialog; tombol Cerita berfungsi saat Kode dikecilkan dan Misi ditutup | Keyboard, mouse, dan touchpad fisik belum dicoba. |
+| File hasil gabungan | 20 file yang hanya diubah sesi UI sama persis dengan worktree; 6 file bersama digabung 3 arah | Konflik di `HabitatUi` dan tiga dokumen diselesaikan Claude; tim belum meninjau. |
+| Screenshot cutscene sebelum dan sesudah digabung | 64 dari 66 sama persis. Dua sisanya adalah layar Home dengan selisih 9–12 piksel; pada 960×600 letaknya di satu bintang yang berkedip | Letak selisih pada 1280×720 tidak diperiksa. Bukan seluruh animasi. |
+| Screenshot dialog dengan UI baru, 960×600 dan 1280×720 | Diperiksa sebagian. Diperbaiki: tulisan Lewati menimpa Reset view | Ukuran lain belum diperiksa untuk dialog. |
+| Isi `MarsReboot-1.0.0.jar` | 24 file cutscene/dialog serta kelas UI baru tersedia | JAR belum dijalankan; `bundleWindows` belum dibuat ulang. |
+
+Masalah yang muncul karena penggabungan dan sudah diperbaiki: posisi mouse untuk zoom masih memakai posisi sebelum dialog, dan dialog P1 menyebut contoh kode lengkap padahal kode awalnya sekarang sebagian.
+
+## 26. Perbaikan bug non-blocking, Peta Misi, renderer/pesan, dan puzzle akar B1 — 30 November 2026
+
+Branch `abdiel/gabungan-cutscene-ui` (dasar `66bc4df`, perubahan belum di-commit), Windows x64, Gradle Wrapper 9.8.0 offline, Java 21, CPython bundel 3.15.2. Tidak mengirim permintaan uji ke server produksi (`assets/backend-url.txt`); seluruh uji skor memakai server tiruan `127.0.0.1`.
+
+| Pemeriksaan aktual | Hasil | Batas |
+| --- | --- | --- |
+| `:lwjgl3:slowServerDesktopTest` (sebelum vs sesudah perbaikan Bug 1) | Sebelum: FAIL (frame terlama 2163 ms). Sesudah: **PASS**, frame terlama **8 ms** (jeda server 700 ms), 6 skor (P1–P5, B1) tersimpan berurutan | Server tiruan lokal `127.0.0.1`; tidak menguji server Railway produksi. |
+| `:core:waterPuzzleTest` (Bug 4a, `p5-c`, dan B1) | Sebelum perbaikan pesan air: FAIL (`API air hanya tersedia pada P4.`). Sesudah: **PASS, 65 assertion** (P4, P5 termasuk gagal `p5-c`, dan seluruh kasus B1: acuan 50 aksi, `while` 58 aksi, hafalan, siram semua, dinding, batas aksi/API, unlock) | CPython bundel nyata tanpa OpenGL. |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue --console=plain` | **PASS (exit 0)**: kontrol 132, cutscene 598 + 28×2, dialog 3627 + desktop 357/358, editor 62, pattern 68, robot 81, protokol 41, air 21, progres P1–P3 23, Python 44, P4–P5 & B1 65, desktop 59, puzzle desktop 183 (P1–P5, B1, Peta Misi 3 ukuran, sinar P2, pesan batas API, klik Rover B1), slowServer 8 ms (6 skor), title screen | Input otomatis melalui `InputProcessor`; satu mesin Windows; `bundleWindows` belum dibangun ulang. |
+| Inspeksi visual PNG langsung (`lwjgl3/build/reports/puzzle/`) | **DIPERIKSA**: `p1-mission-before.png` (1280×720), `mission-map-900x600.png`, `mission-map-640x480.png` (guliran rapi, tombol Tutup selalu terlihat); `b1-start.png`, `b1-success.png` (peta akar 7×5, 6 tab muat, 50 aksi/4 air); `p1-success.png` s.d. `p5-success.png` (tampilan P1–P5 utuh, `+1 PANEN` P2/P3 tepat di petak 4 kolom) | Gambar diam otomatis; belum playtest manusia, drag/scroll fisik, atau komputer kedua. |
+
+Catatan desain yang dikonfirmasi (tidak diubah tanpa keputusan tim): solusi acuan P4 juga lulus P5. Belum dilakukan: review tim terhadap rincian B1, playtest manusia, `bundleWindows`, komputer kedua, serta commit/push.

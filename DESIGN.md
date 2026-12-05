@@ -232,3 +232,49 @@ Panel [?] API kini dapat digulir dan menjelaskan needs_water/water khusus P4. Fo
 - **Judul:** layar judul dengan cakrawala Mars dan tiga baris cerita; Enter/Spasi/klik memulai. Field Log `[J]` menampilkan tiga catatan puzzle aktif.
 - **Audio:** klik UI, siram, panen, sukses, gagal; dapat dimatikan di Setelan ("Efek Suara"). Suara tidak mengikuti Kurangi Animasi.
 - Status: usulan desain saya, belum disetujui tim; tidak mengubah mekanik atau fixture.
+
+## Cutscene pembuka — 30 November 2026
+
+- **Alur:** Title → Home → cutscene (otomatis hanya sekali) → Habitat. Tombol **Putar ulang cerita** di Home memutar cutscene lalu kembali ke Home. Posisi ini dan subtitle + blip adalah permintaan pengguna; persetujuan tim belum dicatat. Aturan inspeksi singkat (bukan cutscene panjang) tetap berlaku.
+- **Isi:** 8 shot, 80 detik, tentang astronaut yang tertinggal saat evakuasi badai. "Sol 31" dan "Pos riset Mars" masih placeholder.
+- **Visual:** sprite 2D diletakkan sebagai decal pada beberapa kedalaman di depan `PerspectiveCamera`, sehingga gerak kamera menghasilkan parallax. Posisi ditulis dalam satuan layar 960×600. Window yang terlalu lebar atau sempit mendapat bar hitam.
+- **Kontrol:** Spasi/Enter/klik menampilkan seluruh teks, lalu lanjut ke shot berikutnya. Esc atau **Lewati** mengakhiri cutscene. Kurangi Animasi menghilangkan guncangan, kilat, dan gerak kamera; fade, gerak sprite (misalnya roket), dan debu yang lebih sedikit dan lambat tetap ada.
+- **Mengubah adegan:** edit `assets/cutscene/intro.json`, lalu jalankan `:core:cutsceneTest`. Jika varian potret tersedia, daftarkan sprite `portraits_talk` dan `portraits_blink` dengan grid 4×2 yang sama.
+- **Kode:** paket `com.marsreboot.cutscene`. Setiap jenis `CutsceneCue` mengisi `CutsceneFrame` atau memicu audio sendiri (polimorfisme). `CutsceneTimeline` tidak memakai OpenGL.
+
+## Percakapan puzzle P1–P5 — 30 November 2026
+
+- **Bentuk:** dialog gaya visual novel di atas Habitat yang digelapkan. Astronaut di kiri, rover di kanan, dan tokoh yang bicara lebih terang. Tokoh dan waktu munculnya adalah permintaan pengguna; persetujuan tim belum dicatat.
+- **Pembuka:** muncul sekali per puzzle saat terminal terbuka, berisi cerita singkat, tujuan, batas, dan konsep Python. **Penutup:** muncul 1,5 detik setelah sukses pertama. Kalau pemain langsung pindah puzzle, penutup lama tampil sebelum pembuka baru. Riwayatnya berlaku per sesi Habitat, sama seperti progres puzzle.
+- **Kontrol:** Spasi/Enter/klik menampilkan seluruh teks, lalu lanjut. Esc/**Lewati** mengakhiri percakapan aktif; percakapan berikutnya dalam antrean tetap tampil. Tombol **Cerita** di dock bawah mode kode memutar ulang; penutup hanya ikut jika puzzle sudah selesai. Input game dan editor terkunci selama dialog, draf kode tidak berubah, dan konfirmasi keluar tetap tampil paling depan.
+- **Mengubah naskah:** edit `assets/dialogue/puzzles.json`, lalu jalankan `:core:dialogueTest`. `{actions}`, `{targets}`, `{scenarios}`, dan `{water}` diisi dari aturan puzzle. Jangan menulis solusi lengkap.
+
+## Perbaikan UI/renderer dan tampilan B1 — 30 November 2026
+
+- **Peta Misi `[M]` scrollable:** isi `missionMapWindow` dibungkus `ScrollPane` (`missionMapScroll`), ukuran jendela menyesuaikan viewport, dan tombol `Tutup [Esc]` (`closeMissionMap`) berada di luar guliran sehingga selalu terlihat pada 1280×720, 900×600, dan 640×480.
+- **Permintaan backend non-blocking:** `HabitatUi` dan `HomeScreen` menjalankan panggilan akun/skor/papan skor melalui satu worker daemon berurutan dan menerapkan hasil di thread render (mengabaikan hasil setelah layar ditutup atau tab diganti); `ScoreBackendClient` mengamankan `username` (`volatile`) dan lock permintaan CSRF/JSON tanpa memblokir `isLoggedIn()`/`getUsername()`.
+- **Renderer multi-baris B1 & perbaikan P2/P3:** `HabitatRenderer` kini menggunakan jumlah kolom/baris puzzle untuk sinar panen (memperbaiki target sinar 4 kolom di P2/P3) dan map timer FX per posisi `(x,y)`. Khusus B1 (`7×5`), petak terhalang tidak digambar, 14 petak akar disambungkan saluran akar dengan ukuran petak/rover lebih ringkas di dalam area kebun `360×200`, dan tampilan P1–P5 tidak diubah. `HabitatWorld.hydroCellBox`/`roverBayBox`/`isRoverHit` mendukung parameter baris agar klik rover cocok dengan gambar.
+- **Tab, label, dan dialog B1:** kode UI/Home/skor memakai `PuzzleDefinition.code()` (`P1`..`P5`, `B1`), keenam tab muat pada lebar minimum jendela Misi (`270f`), header Catatan Lapangan B1 tidak memakai `PUZZLE n / 9`, batas panggilan API dibedakan dari batas aksi di jendela Output, dan naskah `B1` ditambahkan ke `assets/dialogue/puzzles.json`.
+- **Gambar:** astronaut memakai `cutscene/portraits.png`. Rover memakai `habitat/mars_rover.png` selama `cutscene/rover_portraits.png` (2×2: normal, happy, confused, alert) belum ada. Varian `_talk` dan `_blink` dipakai otomatis jika filenya tersedia.
+- **Kode:** paket `com.marsreboot.dialogue`. `PuzzleStory` hanya membaca puzzle aktif dan status, tidak mengubah progres. `DialoguePlayer` tidak memakai OpenGL. Jika dialog gagal dimuat, puzzle tetap bisa dimainkan.
+
+## Jendela Kode, Misi, Output dan zoom — 30 November 2026
+
+Bagian ini menggantikan keterangan lama tentang terminal tunggal, panel [?] API, toggle Log, badge mode, dan kamera 720×450. Pilihan di bawah berasal dari pengguna; review kelompok belum dicatat. *The Farmer Was Replaced* hanya menjadi referensi cara kerja jendela, bukan sumber warna, ikon, atau aset.
+
+- **Jendela:** Kode (Run/Stop/Reset, `p1.py`–`p5.py` sebagai label, editor), Misi (tab P1–P5, tujuan, batas, fungsi, petunjuk), dan Output (hasil, `print`, error, ringkasan). Ketiganya bisa digeser, diubah ukurannya, dan diminimalkan. Tombol tutup pada Kode kembali ke habitat; Misi dan Output dibuka lagi dari dock bawah. Output terbuka satu kali per Run. Tata letak bertahan selama layar habitat terbuka, tidak lintas restart. Saat ukuran layar berubah, jendela mempertahankan jarak dari sisi kiri/kanan dan atas selama ruangnya cukup.
+- **Gaya:** rangka logam gelap bersudut pixel, isi navy, aksen karat, dan ikon 8×8 buatan sendiri dari `Pixmap`. Rangka pixel juga dipakai jendela habitat lain; pill HUD tetap membulat. Tidak ada aset PNG baru.
+- **Editor:** warna keyword, fungsi robot, builtin, angka, string, dan komentar. Nomor dan sorotan memakai baris sumber walaupun baris terlipat. Ini pewarnaan sederhana, bukan parser Python.
+- **Sorotan replay:** baris pemanggil aksi dan sensor. Sorotan hilang bila teks berbeda dari kode yang dijalankan. Baris tanpa panggilan rover tidak disorot; ini bukan debugger langsung.
+- **Kamera:** view dasar 960×600. Scroll zoom ke kursor dari 0,5× sampai batas peta menurut rasio layar. Tahan klik kanan menggeser peta saat menjelajah dan mode kode. WASD kembali mengikuti astronaut tanpa mengubah zoom; ganti mode menghapus geseran dan mempertahankan zoom. Scroll di atas jendela hanya untuk jendela itu. Overlay memblokir kontrol peta. Zoom langsung berubah saat Kurangi Animasi aktif.
+- **Status:** label "SELESAI" dan bingkai hijau hanya mengikuti percobaan yang tampil. Progres yang pernah lulus tetap tersimpan dan ditandai `LULUS`; pipa pulih tetap menyala. Panel telemetri mengikuti puzzle aktif. Kode awal P1 hanya berisi contoh sebagian.
+- **Belum dikerjakan:** autocomplete, ukuran teks, banyak file kode, animasi jendela, dan perbaikan visual Bio-Dome. Ide Bio-Dome (usulan): lantai dan bed tanam, gerak tanaman, aliran air, lampu bertahap, lalu pantulan kaca.
+
+## Lompatan astronaut dengan gravitasi Mars — 30 November 2026
+
+Lompatan diminta pengguna; angka selain gravitasi Mars adalah pilihan implementasi dan belum direview kelompok.
+
+- **Fisika:** gravitasi 3,71 m/s², kecepatan awal 2,7 m/s, dan skala 24 unit dunia per meter. Puncaknya sekitar 0,98 m (23,6 unit) dan durasinya sekitar 1,46 detik. Dengan kecepatan awal yang sama di Bumi (9,81 m/s²), hasilnya sekitar 0,37 m dan 0,55 detik.
+- **Kontrol:** Spasi hanya saat menjelajah dan tanpa overlay. Menahan tombol tidak mengulang lompatan, dan tidak ada lompatan kedua di udara. Tekanan dalam 0,12 detik sebelum mendarat dipakai satu kali. Di editor, Spasi tetap mengetik.
+- **Gerak:** kecepatan mendatar terbawa di udara dan kemampuan berbelok dibatasi. Ketinggian hanya visual: posisi x/y dan collision tetap di tanah, jadi lompatan tidak menembus bangunan. Emote dibatalkan saat melompat dan tidak bisa dimulai di udara. Membuka panel di udara tetap membuat astronaut mendarat.
+- **Tampilan:** badan terangkat, sedangkan bayangan pixel tetap di tanah. Saat melompat dan mendarat ada suara langkah, debu, dan efek menekuk. Kamera tidak mengikuti ketinggian. Kurangi Animasi mematikan debu dan efek menekuk tanpa mengubah fisika. Tidak ada aset baru.

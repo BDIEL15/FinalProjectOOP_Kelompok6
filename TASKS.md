@@ -484,3 +484,62 @@ Langkah berikutnya dan kriteria selesai:
 - **Verifikasi aktual:** lihat VERIFICATION §20 (clone bersih dari GitHub: `build verifyDemo` exit 0; backend compile + bootRun + register/login/simpan skor/papan skor HTTP 200).
 - **Belum:** alur Title → Home → login → main P1 → skor belum dicoba manusia pada desktop; suara belum didengar; komputer kedua belum diuji.
 - **Berikutnya:** merge PR ke main; pemilik audio mulai dari AUDIO.md; pemilik branch `puzzle` menggabungkan main terbaru sebelum PR (ada `content.PuzzleDefinition` yang tumpang-tindih dengan `runtime.PuzzleDefinition`).
+
+### 30 November 2026 — Claude × Antigravity: cutscene pembuka
+
+- **Permintaan:** cutscene 2D di ruang 3D tentang astronaut yang tertinggal kru, memakai aset repo. Claude mengarahkan dan mengerjakan kode serta audio; Antigravity membuat gambar. Pengguna memilih subtitle + blip serta posisi setelah Home dan sebelum Habitat. Persetujuan tim belum dicatat.
+- **Hasil:** paket `core/.../cutscene/`, `assets/cutscene/` (`intro.json`, 9 PNG, manifest), `assets/audio/cutscene/` (12 WAV), `tools/BakeCutsceneAssets.java`, `tools/GenerateCutsceneAudio.java`, `CutsceneTest`, dan `CutsceneDesktopCheck`. `MarsRebootGame` dan `HomeScreen` disambungkan; task tes ditambahkan ke Gradle. Puzzle, backend, dan TitleScreen tidak diubah.
+- **Kerja dengan Antigravity:** 4 sesi pembuatan gambar lewat `agy -p`, setelah 1 tes komunikasi. Brief, referensi, dan hasil mentah ada di `build/cutscene-gen/` yang diabaikan git dan **terhapus oleh `gradlew clean`**. Salin folder itu dulu jika gambar mentahnya masih diperlukan.
+- **Verifikasi aktual:** VERIFICATION §21.
+- **Belum:** potret bicara/kedip (kuota gambar habis, HTTP 429), pemeriksaan audio dan tempo oleh manusia, pengecekan lisensi/aturan aset AI, review tim, komputer kedua, dan `bundleWindows`. Belum ada commit.
+- **Berikutnya:** tonton penuh dengan suara; tim meninjau cerita serta placeholder "Sol 31"/"Pos riset Mars"; setelah kuota pulih, lanjutkan percakapan `agy` D (`f45b3761-e2b5-4b5a-9000-82280d788441`) untuk dua sheet potret 4×2, jalankan `BakeCutsceneAssets`, lalu daftarkan di `intro.json`.
+
+### 30 November 2026 — Claude × Antigravity: percakapan puzzle P1–P5
+
+- **Permintaan:** dialog visual novel di setiap puzzle yang menjelaskan cerita dan tujuan. Pengguna memilih astronaut + rover, dialog sebelum dan sesudah puzzle, serta kode dulu dan gambar menyusul. Persetujuan tim belum dicatat.
+- **Hasil:** paket `core/.../dialogue/`, `assets/dialogue/puzzles.json`, `DialogueTest`, dan `DialogueDesktopCheck`. `HabitatScreen`, `HabitatUi` (tombol **Cerita**), dan `SoundBank` (`BLIP`) disambungkan. Kode bersama dipindah dari `CutsceneScreen` ke `DialogueGraphics`. Aturan puzzle, `RunCoordinator`, skor, dan backend tidak diubah. `HabitatScreen()` tanpa argumen mematikan dialog untuk tes lama.
+- **Kerja dengan Antigravity:** `agy` meninjau naskah lewat teks (percakapan `ff729454-e1fa-4c27-a6df-ddb05e0d12c1`) dan memberi 9 saran. Saran dicocokkan dengan kode puzzle: 5 dipakai (sebagian diringkas), 1 sudah diperbaiki lebih dulu, dan 3 ditolak. Contoh yang ditolak: `range(3)`, karena kode awal dan petunjuk memakai `range(4)`.
+- **Verifikasi aktual:** VERIFICATION §22.
+- **Belum:** potret rover 2×2, sheet bicara dan kedip astronaut (kuota gambar diperkirakan pulih sekitar 16.38), playtest dengan pemula, pemeriksaan audio, review tim, dan `bundleWindows`. Belum ada commit.
+- **Berikutnya:** mainkan P1–P5 dan nilai dialognya. Setelah kuota pulih, lanjutkan percakapan `agy` D (`f45b3761-e2b5-4b5a-9000-82280d788441`) untuk sheet astronaut 4×2, dan buat `rover_portraits` 2×2 (normal, happy, confused, alert) dari `build/cutscene-gen/ref/`. Proses dengan `BakeCutsceneAssets`. Dialog memakai filenya otomatis; untuk cutscene, daftarkan `portraits_talk` dan `portraits_blink` di `intro.json`. Jangan jalankan `gradlew clean` sebelum itu.
+
+### 30 November 2026 — Claude: jendela Kode/Misi/Output, sorotan replay dan zoom
+
+- **Permintaan/hasil:** terminal tunggal dipisah menjadi tiga jendela bergaya pixel Mars; ditambah warna sintaks, sorotan baris aksi/sensor saat replay, zoom ke kursor, geser peta, dan Reset view. HUD dan status dirapikan; kode awal P1 hanya contoh sebagian. Aturan puzzle, batas aksi, dan skor tidak berubah.
+- **Branch/file:** worktree `C:\Users\abdie\MarsReboot-terminal`, branch `abdiel/terminal-zoom` dari `66bc4df`, belum di-commit. File baru `MarsWindow.java` dan `PythonSyntax.java`; perubahan utama di `habitat/`, `runtime/`, dan `assets/python/runner.py`. File build tidak diubah. Detail di DESIGN bagian terakhir dan PYTHON_RUNTIME.
+- **Verifikasi:** `verifyDesktopDemo` exit 0 dan screenshot diperiksa; rincian serta batas di VERIFICATION §23.
+- **Koordinasi:** cutscene dikerjakan di folder utama oleh sesi lain dan belum digabung. `HabitatUi`/`HabitatRenderer` (Chrysilla, Nadzira) dan `PuzzleDefinition` (Phoebe) perlu diperiksa saat merge. Dokumen bersama mungkin konflik bila cutscene juga mengubahnya. Review kelompok belum dicatat.
+- **Berikutnya:** coba mouse/touchpad dan game langsung, review tim, gabungkan dengan cutscene, lalu jalankan ulang `verifyDesktopDemo`. Pekerjaan terpisah: Peta Misi yang terpotong, permintaan skor di thread tampilan, dan visual Bio-Dome. Tidak ada commit/push/deployment.
+
+### 30 November 2026 — Claude: lompatan astronaut dengan gravitasi Mars
+
+- **Permintaan/hasil:** Spasi membuat astronaut melompat dengan gravitasi 3,71 m/s². Ada momentum dan kendali udara terbatas, bayangan di tanah, debu, efek menekuk, dan suara langkah. Collision tetap di tanah; aturan puzzle dan rover tidak berubah.
+- **Branch/file:** worktree dan branch `abdiel/terminal-zoom` yang sama, bersama pekerjaan jendela/zoom, belum di-commit. File utama: `HabitatWorld`, `HabitatInput`, `HabitatRenderer`, petunjuk di `HabitatUi`, dan tes kontrol/desktop.
+- **Verifikasi:** `verifyDesktopDemo` exit 0 dan screenshot diperiksa; rincian serta batas di VERIFICATION §24.
+- **Koordinasi:** sesi cutscene/dialog juga mengubah `HabitatScreen`, `HabitatUi`, dan empat dokumen bersama. Saat merge, pertahankan dialog sebagai penerima input pertama agar Spasi tidak memicu lompatan.
+- **Berikutnya:** coba lompatan dengan keyboard fisik, review tim, gabungkan setelah pekerjaan cutscene/dialog di-commit, lalu jalankan ulang semua tes. Tidak ada commit/push/deployment.
+
+### 30 November 2026 — Claude: gabungan cutscene/dialog dengan jendela, zoom, dan lompatan
+
+- **Permintaan/hasil:** semua pekerjaan 30 November digabung di folder utama, branch `main`, dan belum di-commit. Catatan "belum digabung" di atas adalah keadaan sebelum bagian ini.
+- **Keputusan teknis:** tata letak jendela mengikuti worktree UI. Tombol **Cerita** pindah ke dock bawah. Dialog P1 disesuaikan dengan kode awal yang belum lengkap. Setelah dialog ditutup, `HabitatScreen` memperbarui posisi mouse untuk zoom. Strip di bawah dialog digelapkan.
+- **Cadangan:** `C:\Users\abdie\MarsReboot-backup-2026-11-30` berisi perubahan kedua folder sebelum digabung, skrip penggabungan, dan salinan `build/cutscene-gen`. Worktree `C:\Users\abdie\MarsReboot-terminal` tidak diubah. Simpan keduanya sampai hasil gabungan di-commit dan dicek.
+- **Verifikasi aktual:** VERIFICATION §25.
+- **Berikutnya:** coba game langsung, terutama Spasi, zoom, dialog, dan suara. Setelah itu commit, review tim, dan bangun ulang `bundleWindows`. Gambar yang belum dibuat tetap mengikuti catatan dialog. Tidak ada commit/push/deployment.
+
+### 30 November 2026 — Claude → Antigravity: perbaikan bug dan puzzle akar (SELESAI, MENUNGGU REVIEW TIM & COMMIT PENGGUNA)
+
+- **Alat / model aktual:** Antigravity / Gemini 4 Neon (Medium), melanjutkan handoff Claude pada branch `abdiel/gabungan-cutscene-ui` (dasar `66bc4df`, belum di-commit; tanpa `gradlew clean`, tanpa switch branch, tanpa menyentuh server Railway produksi).
+- **Hasil perbaikan 4 bug + tes `p5-c`:**
+  1. **Backend non-blocking (`ScoreBackendClient`, `HabitatUi`, `HomeScreen`):** seluruh permintaan akun/skor/papan skor dipindah ke worker daemon tunggal berurutan dengan antrean UI yang dikosongkan di thread render dan diabaikan setelah layar ditutup; `ScoreBackendClient` mengamankan `username` (`volatile`) dan lock permintaan tanpa memblokir `isLoggedIn()`/`getUsername()`; mencegah klik ganda dan mencegah papan skor terlambat menimpa tab baru; `slowServerDesktopTest` dimasukkan ke `verifyDesktopDemo` dan turun dari 2163 ms menjadi **8 ms** (server delay 700 ms).
+  2. **Peta Misi `[M]` scrollable (`HabitatUi`):** konten dibungkus `missionMapScroll`, ukuran jendela di-clamp ke viewport, dan tombol `Tutup [Esc]` (`closeMissionMap`) di luar guliran — teruji dan diperiksa screenshot pada `1280×720`, `900×600`, dan `640×480`.
+  3. **Sinar panen 4 kolom (`HabitatRenderer`):** `hydroCellBox(pos.x(), pos.y(), cols, rows)` dipakai menggantikan hardcode `2`, teruji pada P2 (`beamToX` tepat di petak `x=3`).
+  4. **Pesan API air & batas API (`PythonRuntime`, `HabitatUi`):** pesan air diganti ke `"API air hanya tersedia pada puzzle irigasi."` (diuji merah→hijau di `WaterPuzzleTest`), dan `LIMIT_EXCEEDED` karena batas panggilan API menampilkan `"Batas panggilan API terlampaui (...)"` bukan `"Batas aksi terlampaui (0/12)"` (diuji di `PuzzleDesktopSmokeTest`).
+  5. **Tes gagal `p5-c` (`WaterPuzzleTest`):** cabang yang lulus `p5-a` & `p5-b` tetapi gagal di `p5-c` ditambahkan dan lulus tanpa memberi progres. *Catatan desain:* kode acuan P4 juga lulus P5 (dilaporkan, tidak diubah tanpa keputusan tim).
+- **Hasil puzzle tambahan `B1 — Akar Kebun` (rincian tetap Usulan sampai ditinjau tim):**
+  - `IrrigationPuzzleConfig`, `IrrigationPuzzleFactory`, `PuzzleCatalog`: mendukung `blockedTilePositions`, `robotStartX`/`Y`, dan `scenarioPrefix`; peta akar 7×5 (14 petak passable, 21 blocked, mulai `(3,4)`, skenario `b1-a` dry `[21,3]` dan `b1-b` dry `[27,13]`, 2 air, 36 aksi, 1.024 API).
+  - `PuzzleDefinition` & `RunCoordinator`: enum `B1`, `code()` (`"P1".."P5"`, `"B1"`), `fileName()`, `rows()`, dan `prerequisite()` tunggal (B1 sementara terbuka setelah P5 sampai P6 ada; tidak diberi nomor 6). `ScoreBackendClient.puzzleId` memakai `code()`.
+  - `HabitatWorld`, `HabitatInput`, `HabitatRenderer`: overload `hydroCellBox`/`roverBayBox`/`isRoverHit` dengan `rows`, timer FX per `Position(x,y)`, renderer jaringan akar 7×5 tanpa menggambar petak terhalang (tampilan P1–P5 dipertahankan identik).
+  - `HabitatUi`, `HomeScreen`, `assets/dialogue/puzzles.json`: tab `B1` (6 tab muat pada lebar minimum Misi `270f`), status B1 di Peta Misi, papan skor B1 di Home/Habitat, header Field Log B1 tanpa `/ 9`, dan dialog `B1` lulus `DialogueTest`.
+- **Verifikasi aktual:** `.\gradlew.bat verifyDesktopDemo --offline --continue --console=plain` **PASS (exit 0)** — rincian lengkap di [VERIFICATION.md §26](VERIFICATION.md#26-perbaikan-bug-non-blocking-peta-misi-rendererpesan-dan-puzzle-akar-b1--30-november-2026). Screenshot P1–P5, B1, dan Peta Misi (`1280×720`, `900×600`, `640×480`) diperiksa langsung. Dokumen `README`, `PROJECT`, `RULES`, `DESIGN`, `TEST_PLAN`, `VERIFICATION`, dan `TASKS` sudah diperbarui.
+- **Belum selesai / langkah berikutnya:** pengguna meninjau & melakukan commit pada branch `abdiel/gabungan-cutscene-ui`, tim meninjau rincian B1 dan catatan desain P4/P5, playtest manusia langsung (termasuk suara, Spasi, zoom, dan B1), lalu bangun ulang `bundleWindows` dan uji di komputer kedua.

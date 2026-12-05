@@ -1,10 +1,13 @@
 package com.marsreboot.habitat;
 
 /**
- * Smooth 2D follow camera with deadzone, velocity look-ahead, smart terminal framing,
+ * Smooth 2D follow camera with deadzone, velocity look-ahead, smart terminal framing, cursor zoom, manual pan,
  * strict world-bounds clamping, and decaying trauma shake. Pure math (unit-testable without GL).
  */
 public final class FollowCamera {
+    public static final float MIN_ZOOM = 0.5f;
+    private static final float ZOOM_STEP = 1.15f;
+    private static final float ZOOM_RATE = 14f;
     private static final float DEADZONE_X = 24f;
     private static final float DEADZONE_Y = 15f;
     private static final float EXPLORE_FOLLOW_RATE = 7.5f;
@@ -22,9 +25,61 @@ public final class FollowCamera {
     private float trauma;
     private float shakeTime;
     private boolean initialized;
+    private float zoom = 1f;
+    private float wantedZoom = 1f; // Not clamped on resize, so a temporary window size does not lose it.
+    private boolean manual;
+    private boolean anchored;
+    private float anchorX, anchorY, anchorFractionX, anchorFractionY;
+    private HabitatWorld.Mode lastMode;
 
     public float camX() { return renderX; }
     public float camY() { return renderY; }
+    /** Multiplier on the visible world size: below 1 is closer, above 1 shows more map. */
+    public float zoom() { return zoom; }
+
+    /** Farthest zoom that still fits completely inside the map for this window ratio. */
+    public static float maxZoom(float viewWidth, float viewHeight) {
+        return Math.min(HabitatWorld.WIDTH / viewWidth, HabitatWorld.HEIGHT / viewHeight);
+    }
+
+    private static float clampZoom(float value, float viewWidth, float viewHeight) {
+        float max = maxZoom(viewWidth, viewHeight);
+        return Math.max(Math.min(MIN_ZOOM, max), Math.min(max, value));
+    }
+
+    /** Positive notches zoom out. The given world point stays at the same place on screen. */
+    public void zoomAt(float notches, float worldX, float worldY, float viewWidth, float viewHeight) {
+        if (!Float.isFinite(notches) || notches == 0f || !Float.isFinite(worldX) || !Float.isFinite(worldY)) return;
+        float steps = Math.max(-20f, Math.min(20f, notches));
+        wantedZoom = clampZoom(clampZoom(wantedZoom, viewWidth, viewHeight) * (float) Math.pow(ZOOM_STEP, steps),
+            viewWidth, viewHeight);
+        anchorX = worldX;
+        anchorY = worldY;
+        anchorFractionX = (worldX - renderX) / (viewWidth * zoom);
+        anchorFractionY = (worldY - renderY) / (viewHeight * zoom);
+        anchored = true;
+        manual = true;
+    }
+
+    /** Moves the view by a world-space offset and leaves it there until the player moves or the mode changes. */
+    public void pan(float dx, float dy, float viewWidth, float viewHeight) {
+        if (!Float.isFinite(dx) || !Float.isFinite(dy)) return;
+        manual = true;
+        anchored = false;
+        camX = clampX(camX + dx, viewWidth * zoom);
+        camY = clampY(camY + dy, viewHeight * zoom);
+    }
+
+    /** Returns to the automatic target without changing the zoom. */
+    public void followPlayer() {
+        manual = false;
+        anchored = false;
+    }
+
+    public void resetView() {
+        followPlayer();
+        wantedZoom = 1f;
+    }
 
     public void addTrauma(float amount) {
         if (Float.isFinite(amount) && amount > 0f) {
@@ -32,10 +87,24 @@ public final class FollowCamera {
         }
     }
 
-    public void update(HabitatWorld world, float delta, float viewWidth, float viewHeight, boolean reducedMotion) {
+    /** Base sizes are the viewport world size before zoom. */
+    public void update(HabitatWorld world, float delta, float baseWidth, float baseHeight, boolean reducedMotion) {
         float ax = world.x() + HabitatWorld.PLAYER_WIDTH * 0.5f;
         float ay = world.y() + HabitatWorld.PLAYER_HEIGHT * 0.5f;
         float dt = Float.isFinite(delta) && delta > 0f ? Math.min(delta, 0.25f) : 0f;
+
+        if (lastMode != world.mode()) {
+            lastMode = world.mode();
+            followPlayer();
+        }
+        float targetZoom = clampZoom(wantedZoom, baseWidth, baseHeight);
+        if (!initialized || reducedMotion || dt <= 0f || Math.abs(targetZoom - zoom) < 0.0005f) {
+            zoom = targetZoom;
+        } else {
+            zoom = clampZoom(zoom + (targetZoom - zoom) * (1f - (float) Math.exp(-ZOOM_RATE * dt)), baseWidth, baseHeight);
+        }
+        float viewWidth = baseWidth * zoom;
+        float viewHeight = baseHeight * zoom;
 
         if (!initialized) {
             focusX = ax;
@@ -62,9 +131,9 @@ public final class FollowCamera {
         float targetY;
         float rate;
         if (world.mode() == HabitatWorld.Mode.TERMINAL) {
-            // Frame Bio-Dome & Rover visibly on the right side while floating editor sits on left
-            targetX = HabitatWorld.GARDEN.centerX() - viewWidth * 0.20f;
-            targetY = HabitatWorld.GARDEN.centerY() - viewHeight * 0.03f;
+            // The code and mission windows leave a gap slightly right of the screen centre.
+            targetX = HabitatWorld.GARDEN.centerX() - viewWidth * 0.02f;
+            targetY = HabitatWorld.GARDEN.centerY();
             rate = MODAL_PAN_RATE;
         } else if (world.mode() == HabitatWorld.Mode.INSPECTION) {
             targetX = (ax + HabitatWorld.Facility.PANEL.bounds.centerX()) * 0.5f;
@@ -80,8 +149,16 @@ public final class FollowCamera {
         targetY = clampY(targetY, viewHeight);
 
         float alpha = (reducedMotion || dt <= 0f) ? 1f : 1f - (float) Math.exp(-rate * dt);
-        camX = clampX(camX + (targetX - camX) * alpha, viewWidth);
-        camY = clampY(camY + (targetY - camY) * alpha, viewHeight);
+        if (anchored) {
+            camX = anchorX - anchorFractionX * viewWidth;
+            camY = anchorY - anchorFractionY * viewHeight;
+            if (zoom == targetZoom) anchored = false;
+        } else if (!manual) {
+            camX += (targetX - camX) * alpha;
+            camY += (targetY - camY) * alpha;
+        }
+        camX = clampX(camX, viewWidth);
+        camY = clampY(camY, viewHeight);
 
         // Decaying trauma shake offset applied AFTER clamping follow center, then re-clamped
         float offX = 0f, offY = 0f;

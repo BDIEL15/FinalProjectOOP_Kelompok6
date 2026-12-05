@@ -12,7 +12,7 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextArea;
-import com.badlogic.gdx.scenes.scene2d.ui.Window;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.marsreboot.runtime.RunCoordinator.Status;
 
@@ -24,7 +24,8 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
     private Viewport worldViewport;
     private InputProcessor input;
     private TextArea editor;
-    private Window terminal;
+    private MarsWindow terminal, mission, output;
+    private final java.util.Set<Integer> replayLines = new java.util.TreeSet<>();
     private int phase, assertions;
     private boolean checkedP4Intermediate;
     private long phaseStart;
@@ -50,7 +51,7 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
         worldViewport = field(screen, "viewport", Viewport.class);
         input = Gdx.input.getInputProcessor();
         editor = ui.stage().getRoot().findActor("puzzleEditor");
-        terminal = field(ui, "terminal", Window.class);
+        terminal = field(ui, "terminal", MarsWindow.class);
         phaseStart = System.nanoTime();
     }
 
@@ -58,7 +59,7 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
     public void render() {
         try {
             screen.render(Gdx.graphics.getDeltaTime());
-            if ((System.nanoTime() - phaseStart) / 1e9 > 14) {
+            if ((System.nanoTime() - phaseStart) / 1e9 > 30) {
                 throw new AssertionError("phase timed out: " + phase + " " + screen.puzzleView());
             }
             switch (phase) {
@@ -68,7 +69,18 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     screen.render(0);
                     Label p1Status = field(ui, "p1MissionStatusLabel", Label.class);
                     check(p1Status.getText().toString().contains("TERSEDIA"), "mission map shows P1 TERSEDIA before success");
+                    check(field(ui, "backendUsernameField", com.badlogic.gdx.scenes.scene2d.ui.TextField.class).getStyle().background != null,
+                        "account fields keep their frame");
+                    checkMissionMapFits("1280x720");
                     capture("p1-mission-before");
+                    int rw0 = Gdx.graphics.getWidth(), rh0 = Gdx.graphics.getHeight();
+                    ui.resize(900, 600); screen.render(0);
+                    checkMissionMapFits("900x600");
+                    capture("mission-map-900x600");
+                    ui.resize(640, 480); screen.render(0);
+                    checkMissionMapFits("640x480");
+                    capture("mission-map-640x480");
+                    ui.resize(rw0, rh0); screen.render(0);
                     press(Keys.ESCAPE);
                     screen.render(0);
 
@@ -96,8 +108,10 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     frameSteps(0.75f);
                     check(world.mode() == HabitatWorld.Mode.TERMINAL, "clicking Rover opens unified coding terminal");
                     check(ui.stage().getKeyboardFocus() == editor, "terminal focuses editor");
-                    Table consoleBox = field(ui, "consoleBox", Table.class);
-                    check(!consoleBox.isVisible(), "simple default terminal collapses idle console output");
+                    check(editor.getText().equals(com.marsreboot.runtime.PuzzleDefinition.ONE.starter())
+                        && !editor.getText().contains("move("), "P1 starts with a partial example");
+                    workspaceChecks();
+                    editorChecks();
                     check(terminal.isResizable(), "terminal supports interactive resize");
                     check(terminal.getWidth() <= 460f && terminal.getHeight() <= 430f, "compact default terminal keeps world open");
 
@@ -112,6 +126,8 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     // Let smooth rover glide, harvest beam, & spore burst finish cleanly before capture
                     frameSteps(0.35f);
                     check(screen.puzzleView().snapshot().harvestCount() == 2, "clicked Run executes captured Python");
+                    check(output.isVisible(), "output window opens with the result");
+                    check(((PythonCodeArea) editor).activeLine() == 0, "edited text never shows a replay line");
                     check(screen.puzzleView().snapshot().actionCount() == 3, "Java metrics visible");
                     check(screen.puzzleView().completed(), "progress after replay");
                     check(editor.getText().contains("draf baru"), "editing during run preserved");
@@ -201,22 +217,23 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                 case 5 -> {
                     if (screen.puzzleView().status() != Status.INCOMPLETE) break;
                     Actor runBtn = ui.stage().getRoot().findActor("runPuzzle");
-                    Actor logBtn = ui.stage().getRoot().findActor("logToggleBtn");
                     Vector2 runStage = runBtn.localToStageCoordinates(new Vector2(0f, 0f));
-                    Vector2 logStage = logBtn.localToStageCoordinates(new Vector2(0f, 0f));
-                    check(runBtn.isVisible() && logBtn.isVisible()
-                        && runStage.y >= terminal.getY() && logStage.y >= terminal.getY(),
-                        "action buttons not pushed off terminal by long output");
+                    check(runBtn.isVisible() && runStage.y >= terminal.getTop() - MarsWindow.TITLE_HEIGHT
+                        && runStage.y + runBtn.getHeight() <= terminal.getTop(),
+                        "run controls stay in the title bar with long code and output");
                     capture("p1-long-code-output");
 
-                    // Toggle [?] API popover + drag terminal slightly
-                    click("apiHelpToggle");
-                    terminal.setSize(430f, 400f);
-                    terminal.setPosition(34f, 88f);
+                    // Closed output stays closed until the next Run; the code window returns to its default place.
+                    terminal.setSize(372f, 250f);
+                    terminal.setPosition(14f, ui.stage().getViewport().getWorldHeight() - 298f);
                     screen.render(0);
-                    capture("p1-help-dragged");
-                    click("apiHelpToggle");
-                    terminal.setPosition(16f, 82f);
+                    click("closeOutput");
+                    frameSteps(0.2f);
+                    check(!output.isVisible(), "player can close the output window");
+                    click("resetPuzzle");
+                    frameSteps(0.1f);
+                    check(!output.isVisible(), "Reset does not reopen a closed output window");
+                    capture("p1-reset-after-pass");
 
                     editor.setText("import time\ntime.sleep(.35)\n" + REFERENCE);
                     click("runPuzzle");
@@ -250,6 +267,15 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     frameSteps(0.15f);
                     capture("p1-640x480");
                     check(ui.stage().getKeyboardFocus() == editor, "resize keeps focus");
+                    float stageW = ui.stage().getWidth(), stageH = ui.stage().getHeight();
+                    float rightGap = stageW - mission.getRight(), topGap = stageH - mission.getTop(), codeX = terminal.getX();
+                    int realW = Gdx.graphics.getWidth(), realH = Gdx.graphics.getHeight();
+                    ui.resize(1600, 800); screen.render(0);
+                    check(Math.abs(ui.stage().getWidth() - mission.getRight() - rightGap) < 1f
+                        && Math.abs(ui.stage().getHeight() - mission.getTop() - topGap) < 1f,
+                        "mission keeps its distance from the top right corner after resizing");
+                    check(Math.abs(terminal.getX() - codeX) < 1f, "code keeps its distance from the left edge after resizing");
+                    ui.resize(realW, realH); screen.render(0);
                     click("returnHabitatPuzzle");
                     screen.render(0);
                     check(world.mode() == HabitatWorld.Mode.EXPLORING, "Kembali returns cleanly to exploring");
@@ -266,6 +292,11 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     if (screen.puzzleView().status() != Status.SUCCESS) break;
                     check(screen.puzzleView().snapshot().harvestCount() == 4, "P2 four harvests visible");
                     check(screen.puzzleView().snapshot().actionCount() == 7, "P2 seven actions");
+                    HabitatRenderer renderer = field(screen, "renderer", HabitatRenderer.class);
+                    float beamToX = field(renderer, "beamToX", Float.class);
+                    float expectedLastPodX = HabitatWorld.hydroCellBox(3, 0, 4).centerX();
+                    check(Math.abs(beamToX - expectedLastPodX) < 1f && beamToX <= HabitatWorld.GARDEN.right(),
+                        "P2 harvest beam targets 4-column pod x=3 (" + expectedLastPodX + "), got " + beamToX);
                     check(field(ui,"successSummaryLabel",Label.class).getText().toString().contains("4 dipanen"), "P2 success summary is dynamic");
                     capture("p2-success");
                     String p2Draft = editor.getText();
@@ -312,12 +343,17 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     editor.setText(com.marsreboot.runtime.PuzzleDefinition.FOUR.reference());click("runPuzzle");next();
                 }
                 case 15 -> {
+                    int shownLine = ((PythonCodeArea) editor).activeLine();
+                    if (shownLine > 0 && replayLines.add(shownLine)) capture("p4-replay-line-" + shownLine);
                     if(screen.puzzleView().status()==Status.REPLAYING && screen.puzzleView().scenarioNumber()==2 && !checkedP4Intermediate) {
                         check(!screen.puzzleView().completed() && screen.puzzleView().scenariosPassed()==1,"first scenario replay never grants completion");
                         checkedP4Intermediate=true;
                     }
                     if(screen.puzzleView().status()!=Status.SUCCESS)break;
                     check(checkedP4Intermediate,"second scenario replay observed");
+                    check(replayLines.equals(java.util.Set.of(2,3,5)),"replay highlights sensor and action lines: "+replayLines);
+                    frameSteps(0.5f);
+                    check(((PythonCodeArea) editor).activeLine()==0,"last highlighted line clears after the replay");
                     check(screen.puzzleView().completed() && screen.puzzleView().scenariosPassed()==2,"P4 all scenarios pass");
                     check(screen.puzzleView().totalActions()==10 && screen.puzzleView().totalWaterUsed()==4,"P4 totals shown");
                     check(screen.puzzleView().snapshot().dryCells().isEmpty(),"all required cells moist");
@@ -326,7 +362,69 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     check(screen.puzzleView().completed() && editor.getText().contains("can_harvest"),"P3 draft/progress preserved after P4");
                     click("selectPuzzle4");screen.render(0);
                     check(screen.puzzleView().completed() && editor.getText().contains("needs_water"),"P4 draft/progress preserved");
-                    System.out.println("PASS: " + assertions + " Python puzzle desktop assertions; P1-P4, editor, real CPython and OpenGL.");
+                    click("selectPuzzle5");screen.render(0);
+                    check(screen.puzzleView().puzzle().number()==5 && screen.puzzleView().scenarioCount()==3,"P5 unlocked, three cases");
+                    check(terminal.getTitleLabel().getText().toString().equals("p5.py"),"code window names the active puzzle file");
+                    capture("p5-start");
+                    editor.setText(com.marsreboot.runtime.PuzzleDefinition.FIVE.reference());click("runPuzzle");next();
+                }
+                case 16 -> {
+                    if(screen.puzzleView().status()!=Status.SUCCESS)break;
+                    check(screen.puzzleView().completed() && screen.puzzleView().scenariosPassed()==3,"P5 all scenarios pass");
+                    check(screen.puzzleView().totalActions()==15 && screen.puzzleView().totalWaterUsed()==6,"P5 totals shown");
+                    capture("p5-success");
+
+                    // Bug 4b check: API call limit with 0 actions shows API limit message, not action limit.
+                    editor.setText("for i in range(1100):\n    needs_water()");
+                    click("runPuzzle");
+                    next();
+                }
+                case 17 -> {
+                    if (screen.puzzleView().status() != Status.LIMIT_EXCEEDED) break;
+                    String limitTitle = field(ui, "consoleTitleLabel", Label.class).getText().toString();
+                    check(limitTitle.contains("API") && !limitTitle.contains("aksi"),
+                        "API limit shows API message instead of action limit: " + limitTitle);
+
+                    // Select B1 root puzzle (unlocked after P5).
+                    click("selectPuzzleB1");
+                    screen.render(0);
+                    check(screen.puzzleView().puzzle() == com.marsreboot.runtime.PuzzleDefinition.B1, "B1 unlocked after P5");
+                    check(terminal.getTitleLabel().getText().toString().equals("b1.py"), "B1 code window named b1.py");
+                    check(field(ui, "logHeaderLabel", Label.class).getText().toString().contains("B1")
+                        && !field(ui, "logHeaderLabel", Label.class).getText().toString().contains("/ 9"),
+                        "B1 field log header does not use PUZZLE n / 9");
+                    // Check all 6 puzzle tabs fit at minimum missionWindow width (270).
+                    float oldMw = mission.getWidth();
+                    mission.setWidth(270f);
+                    mission.validate();
+                    Actor b1Tab = ui.stage().getRoot().findActor("selectPuzzleB1");
+                    Vector2 b1Right = b1Tab.localToStageCoordinates(new Vector2(b1Tab.getWidth(), 0f));
+                    check(b1Right.x <= mission.getRight() + 1f, "all 6 tabs fit at min mission width");
+                    mission.setWidth(oldMw);
+                    mission.validate();
+                    screen.render(0);
+                    capture("b1-start");
+
+                    // Close terminal, click Rover at B1 start (3,4) on 7x5 grid, and verify terminal reopens!
+                    press(Keys.ESCAPE);
+                    frameSteps(0.4f);
+                    check(world.mode() == HabitatWorld.Mode.EXPLORING, "Esc closes terminal on B1");
+                    clickWorldRover(3, 4, 7, 5);
+                    frameSteps(0.4f);
+                    check(world.mode() == HabitatWorld.Mode.TERMINAL, "clicking B1 Rover at (3,4) opens terminal");
+
+                    editor.setText(com.marsreboot.runtime.PuzzleDefinition.B1.reference());
+                    click("runPuzzle");
+                    next();
+                }
+                case 18 -> {
+                    if (screen.puzzleView().status() != Status.SUCCESS) break;
+                    frameSteps(0.35f);
+                    check(screen.puzzleView().completed() && screen.puzzleView().scenariosPassed() == 2, "B1 both scenarios pass");
+                    check(screen.puzzleView().totalActions() == 50 && screen.puzzleView().totalWaterUsed() == 4, "B1 totals 50 actions / 4 water");
+                    check(field(ui, "successSummaryLabel", Label.class).getText().toString().contains("50 aksi"), "B1 success summary");
+                    capture("b1-success");
+                    System.out.println("PASS: " + assertions + " Python puzzle desktop assertions; P1-P5, B1, windows, editor, real CPython and OpenGL.");
                     Gdx.app.exit();
                 }
             }
@@ -337,8 +435,132 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
         }
     }
 
+    private void workspaceChecks() {
+        mission = field(ui, "missionWindow", MarsWindow.class);
+        output = field(ui, "outputWindow", MarsWindow.class);
+        check(mission.isVisible() && !output.isVisible(), "code and mission open first; output waits for a result");
+        check(terminal.getRight() < mission.getX(), "default windows leave the middle free");
+        capture("p1-workspace");
+
+        float top = mission.getTop(), height = mission.getHeight();
+        click("minimizeMission"); screen.render(0);
+        check(mission.isMinimized() && mission.getHeight() == MarsWindow.TITLE_HEIGHT, "mission minimizes to its title");
+        check(Math.abs(mission.getTop() - top) < 1f, "minimizing keeps the title bar in place");
+        capture("p1-mission-minimized");
+        click("minimizeMission"); screen.render(0);
+        check(!mission.isMinimized() && Math.abs(mission.getHeight() - height) < 1f, "mission restores its size");
+
+        click("closeMission"); screen.render(0);
+        check(!mission.isVisible(), "mission closes");
+        click("dockMission"); screen.render(0);
+        check(mission.isVisible(), "dock reopens mission");
+
+        click("minimizeCode"); screen.render(0);
+        String hiddenCode = editor.getText();
+        input.keyTyped('z'); screen.render(0);
+        check(terminal.isMinimized() && editor.getText().equals(hiddenCode), "typing never reaches a minimized editor");
+        click("dockCode"); screen.render(0);
+        check(!terminal.isMinimized() && ui.stage().getKeyboardFocus() == editor, "dock restores code and focus");
+
+        float missionX = mission.getX();
+        drag(mission.getX() + 60f, mission.getTop() - 16f, -70f, -20f);
+        frameSteps(0.1f);
+        check(mission.getX() < missionX - 50f, "mission moves freely and stays where it was dropped");
+        drag(mission.getX() + 60f, mission.getTop() - 16f, 70f, 20f);
+        screen.render(0);
+
+        // Wheel over a panel scrolls that panel; the map zoom must not change.
+        FollowCamera camera = field(screen, "followCamera", FollowCamera.class);
+        float zoom = camera.zoom();
+        for (int i = 0; i < 3; i++) click("nextHint");
+        screen.render(0);
+        ScrollPane scroll = ui.stage().getRoot().findActor("missionScroll");
+        float before = scroll.getScrollY();
+        hover(scroll);
+        input.scrolled(0f, 2f);
+        frameSteps(0.5f);
+        check(scroll.getScrollY() > before, "wheel scrolls mission text");
+        check(camera.zoom() == zoom, "wheel over a panel leaves the map zoom alone");
+        scroll.setScrollY(0f);
+    }
+
+    private void editorChecks() {
+        PythonCodeArea code = (PythonCodeArea) editor;
+        String original = code.getText();
+        code.setText("x = 1\n# " + "kata ".repeat(14) + "\nharvest()\n");
+        code.setCursorPosition(0);
+        code.setSelection(0, 0);
+        screen.render(0);
+        var rows = code.visibleRows();
+        check(rows.stream().filter(r -> r.sourceLine() == 2).count() > 1, "long line wraps into several rows");
+        check(rows.stream().filter(r -> r.sourceLine() == 2 && r.first()).count() == 1, "wrapped line is numbered once");
+        check(rows.stream().anyMatch(r -> r.sourceLine() == 3 && r.first()), "line after a wrapped line keeps its source number: " + rows);
+        check(rows.get(rows.size() - 1).sourceLine() == 4, "empty last line is numbered");
+        float lineHeight = code.getStyle().font.getLineHeight();
+        for (int i = 1; i < rows.size(); i++) {
+            check(Math.abs(rows.get(i - 1).y() - rows.get(i).y() - lineHeight) < 0.01f, "each row is drawn one line lower: " + rows);
+        }
+        capture("editor-wrapped-colors");
+
+        code.setText("");
+        screen.render(0);
+        check(code.visibleRows().size() == 1 && code.visibleRows().get(0).sourceLine() == 1, "empty editor shows line 1");
+
+        code.setText("harvest()\n".repeat(60));
+        code.setCursorPosition(3);
+        code.setSelection(3, 3);
+        screen.render(0);
+        code.setActiveLine(50);
+        check(code.visibleRows().stream().anyMatch(r -> r.sourceLine() == 50), "replay scrolls to an off-screen line");
+        check(code.getText().equals("harvest()\n".repeat(60)), "following the replay never edits the code");
+        capture("editor-follow-line");
+        code.setActiveLine(0);
+        check(code.getCursorPosition() == 3, "caret returns after the replay");
+        code.setActiveLine(50);
+        code.setCursorPosition(20);
+        code.setActiveLine(0);
+        check(code.getCursorPosition() == 20, "a caret moved by the player is kept");
+        code.setSelection(0, 9);
+        code.setActiveLine(1); code.setActiveLine(55);
+        check(code.getSelection().equals("harvest()"), "following never discards a selection");
+        code.setActiveLine(0);
+        code.clearSelection();
+        code.setText(original);
+        ui.stage().setKeyboardFocus(code);
+    }
+
+    private void hover(Actor actor) {
+        Vector2 point = actor.localToStageCoordinates(new Vector2(actor.getWidth() / 2, actor.getHeight() / 2));
+        ui.stage().stageToScreenCoordinates(point);
+        input.mouseMoved(Math.round(point.x), Math.round(point.y));
+    }
+
+    private void drag(float stageX, float stageY, float dx, float dy) {
+        Vector2 from = ui.stage().stageToScreenCoordinates(new Vector2(stageX, stageY));
+        Vector2 to = ui.stage().stageToScreenCoordinates(new Vector2(stageX + dx, stageY + dy));
+        input.touchDown(Math.round(from.x), Math.round(from.y), 0, Buttons.LEFT);
+        input.touchDragged(Math.round(to.x), Math.round(to.y), 0);
+        input.touchUp(Math.round(to.x), Math.round(to.y), 0, Buttons.LEFT);
+    }
+
+    private void checkMissionMapFits(String sizeLabel) {
+        com.badlogic.gdx.scenes.scene2d.ui.Window mapWin = field(ui, "missionMapWindow", com.badlogic.gdx.scenes.scene2d.ui.Window.class);
+        Actor closeBtn = ui.stage().getRoot().findActor("closeMissionMap");
+        check(closeBtn != null && closeBtn.isVisible(), "closeMissionMap visible at " + sizeLabel);
+        float sw = ui.stage().getViewport().getWorldWidth(), sh = ui.stage().getViewport().getWorldHeight();
+        check(mapWin.getY() >= 0f && mapWin.getTop() <= sh + 1f && mapWin.getX() >= 0f && mapWin.getRight() <= sw + 1f,
+            "missionMapWindow fits inside stage at " + sizeLabel + ": y=" + mapWin.getY() + " top=" + mapWin.getTop() + " sh=" + sh);
+        Vector2 closePos = closeBtn.localToStageCoordinates(new Vector2(0f, 0f));
+        check(closePos.y >= 0f && closePos.y + closeBtn.getHeight() <= sh + 1f,
+            "closeMissionMap button stays on-screen at " + sizeLabel);
+    }
+
     private void clickWorldRover(int cellX, int cellY) {
-        HabitatWorld.Box box = HabitatWorld.roverBayBox(cellX, cellY, 2);
+        clickWorldRover(cellX, cellY, 2, 1);
+    }
+
+    private void clickWorldRover(int cellX, int cellY, int cols, int rows) {
+        HabitatWorld.Box box = HabitatWorld.roverBayBox(cellX, cellY, cols, rows);
         Vector3 proj = worldViewport.project(new Vector3(box.centerX(), box.centerY(), 0f));
         int sx = Math.round(proj.x);
         int sy = Gdx.graphics.getHeight() - Math.round(proj.y);

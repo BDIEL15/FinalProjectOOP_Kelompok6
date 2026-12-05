@@ -17,13 +17,14 @@ public class IrrigationPuzzleFactory
                 for (int x = 0; x < config.width(); x++) {
                     int position = y * config.width() + x;
 
+                    boolean passable = !config.blockedTilePositions().contains(position);
                     boolean needsWater =
-                        config.dryTilePositions().get(i).contains(position);
+                        passable && config.dryTilePositions().get(i).contains(position);
 
                     tiles.add(new TileFixture(
                         x,
                         y,
-                        true,
+                        passable,
                         TileFixture.CropState.EMPTY,
                         needsWater
                     ));
@@ -31,12 +32,11 @@ public class IrrigationPuzzleFactory
             }
 
             scenarios.add(new ScenarioFixture(
-                config.puzzleId().replace("puzzle-", "p") + "-"
-                    + (char) ('a' + i),
+                config.scenarioPrefix() + "-" + (char) ('a' + i),
                 config.width(),
                 config.height(),
-                0,
-                0,
+                config.robotStartX(),
+                config.robotStartY(),
                 config.initialWaterSupply(),
                 config.actionLimit(),
                 config.apiCallLimit(),

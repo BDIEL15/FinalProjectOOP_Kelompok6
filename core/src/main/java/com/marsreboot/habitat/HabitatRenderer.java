@@ -93,15 +93,21 @@ public final class HabitatRenderer implements Disposable {
 
     private final List<WorldParticle> particles = new ArrayList<>();
     private final Map<RobotSimulation.Position, RobotSimulation.Crop> prevCrops = new HashMap<>();
-    private final float[] harvestPopTimer = new float[8];
+    private final Map<RobotSimulation.Position, Float> harvestPopTimer = new HashMap<>();
     private final java.util.Set<RobotSimulation.Position> prevDry = new java.util.HashSet<>();
-    private final float[] wetFlashTimer = new float[8];
+    private final Map<RobotSimulation.Position, Float> wetFlashTimer = new HashMap<>();
 
+    private float labelScale = 1f;
     private float animTime;
     private int astroDir = 0; // 0:Down, 1:Up, 2:Left, 3:Right
     private float walkTimer = 0f;
     private float footstepTimer = 0f;
     private float dustSpawnTimer = 0f;
+    private static final float SQUASH_SECONDS = 0.18f;
+    private final Texture jumpShadowTexture;
+    private boolean wasAirborne;
+    private int seenLandings;
+    private float squashTimer;
     private float emoteParticleTimer = 0f;
 
     // Smooth Rover presentation state
@@ -162,6 +168,7 @@ public final class HabitatRenderer implements Disposable {
         Texture cropSheet = loadPixel("habitat/hydro_crops.png", 192, 64, COL_EMERALD);
         cropFrames = TextureRegion.split(cropSheet, 64, 64)[0];
 
+        jumpShadowTexture = makeJumpShadow();
         lightGlowTexture = loadSmooth("habitat/light_glow.png", 128, 128, Color.WHITE);
 
         FileHandle fntHandle = resolveAsset("ui/ui_sans_bold.fnt");
@@ -213,6 +220,7 @@ public final class HabitatRenderer implements Disposable {
         }
         float pulse = reducedMotion ? 1.0f : (0.86f + 0.14f * (float) Math.sin(animTime * 2.8f));
         HabitatWorld.Facility nearby = world.nearbyFacility();
+        labelScale = camera == null ? 1f : MathUtils.clamp(camera.zoom() * 1.2f, 1f, 1.6f);
 
         updateAstronautAnimation(world, dt, reducedMotion);
         updateRoverPresentation(puzzle, dt, reducedMotion, camera);
@@ -420,6 +428,15 @@ public final class HabitatRenderer implements Disposable {
         float drawAY = world.y() - 4f;
         float baseW = HabitatWorld.PLAYER_WIDTH + 12f;
         float baseH = HabitatWorld.PLAYER_HEIGHT + 12f;
+        float lift = world.jumpHeight();
+        if (world.isAirborne()) {
+            // The shadow marks the real ground position; it shrinks and fades as the astronaut rises.
+            float rise = MathUtils.clamp(lift / 24f, 0f, 1f);
+            float shadowW = 30f - 8f * rise, shadowH = 10f - 2f * rise;
+            batch.setColor(1f, 1f, 1f, 0.75f - 0.2f * rise);
+            batch.draw(jumpShadowTexture, drawAX + (baseW - shadowW) * 0.5f, drawAY - shadowH * 0.35f, shadowW, shadowH);
+            batch.setColor(Color.WHITE);
+        }
         HabitatWorld.Emote activeEmote = world.activeEmote();
         if (activeEmote != null) {
             int emoteRow = Math.min(activeEmote.ordinal(), emoteFrames.length - 1);
@@ -429,9 +446,11 @@ public final class HabitatRenderer implements Disposable {
             float emoteDrawX = drawAX - (emoteW - baseW) * 0.5f;
             batch.draw(emoteRegion, emoteDrawX, drawAY, emoteW, baseH);
         } else {
-            int frameIdx = world.currentSpeed() > 12f ? ((int) (walkTimer * 9f) % 4) : 0;
+            int frameIdx = world.isAirborne() ? 1 : world.currentSpeed() > 12f ? ((int) (walkTimer * 9f) % 4) : 0;
             TextureRegion astroRegion = astronautFrames[astroDir][frameIdx];
-            batch.draw(astroRegion, drawAX, drawAY, baseW, baseH);
+            float squash = reducedMotion ? 0f : 0.14f * squashTimer / SQUASH_SECONDS;
+            float bodyW = baseW * (1f + squash), bodyH = baseH * (1f - squash);
+            batch.draw(astroRegion, drawAX - (bodyW - baseW) * 0.5f, drawAY + lift, bodyW, bodyH);
         }
 
         // Geodesic Glass Rim Overlay
@@ -456,7 +475,7 @@ public final class HabitatRenderer implements Disposable {
             480, 330, domeGlowCol, (bioDomeLit ? 0.24f : (p1Active ? 0.20f : 0.12f)) * pulse);
 
         drawRadialGlow(batch, world.x() + HabitatWorld.PLAYER_WIDTH * 0.5f,
-            world.y() + HabitatWorld.PLAYER_HEIGHT * 0.5f, 96, 96, COL_CYAN, 0.12f);
+            world.y() + HabitatWorld.PLAYER_HEIGHT * 0.5f + lift, 96, 96, COL_CYAN, 0.12f);
 
         // Subtle outpost beacon lantern glows
         float beaconAlpha = 0.14f * pulse;
@@ -513,7 +532,8 @@ public final class HabitatRenderer implements Disposable {
                 COL_CYAN, COL_CYAN, true);
         }
 
-        if (puzzle.completed()) {
+        // Follows the attempt on screen; earlier completion only keeps the pipes and lights on.
+        if (puzzle.status() == RunCoordinator.Status.SUCCESS) {
             drawWorldBadge(puzzle.puzzle().watering() ? "IRIGASI BIO-DOME SELESAI" : "PANEN BIO-DOME SELESAI", HabitatWorld.GARDEN.centerX(), HabitatWorld.GARDEN.top() + 34f,
                 COL_EMERALD, COL_EMERALD, true);
         } else if (world.mode() == HabitatWorld.Mode.EXPLORING) {
@@ -546,7 +566,12 @@ public final class HabitatRenderer implements Disposable {
         float pulse
     ) {
         int cols = view.puzzle().columns();
-        boolean completed = view.completed();
+        int rows = view.puzzle().rows();
+        if (rows > 1) {
+            drawMultiRowRootPuzzle(view, roverHovered, roverNearby, mode, pulse, cols, rows);
+            return;
+        }
+        boolean completed = view.status() == RunCoordinator.Status.SUCCESS;
         boolean running = view.status() == RunCoordinator.Status.PREPARING
             || view.status() == RunCoordinator.Status.RUNNING
             || view.status() == RunCoordinator.Status.REPLAYING;
@@ -572,13 +597,14 @@ public final class HabitatRenderer implements Disposable {
         }
 
         for (int cell = 0; cell < cols; cell++) {
+            RobotSimulation.Position pos = new RobotSimulation.Position(cell, 0);
             HabitatWorld.Box box = HabitatWorld.hydroCellBox(cell, 0, cols);
-            boolean hasRoverHere = view.snapshot().robot().x() == cell;
+            boolean hasRoverHere = view.snapshot().robot().x() == cell && view.snapshot().robot().y() == 0;
             RobotSimulation.Crop crop = view.snapshot().crops()
-                .getOrDefault(new RobotSimulation.Position(cell, 0), RobotSimulation.Crop.EMPTY);
+                .getOrDefault(pos, RobotSimulation.Crop.EMPTY);
 
             // Pixel-bevel planter tray frame + rich furrowed soil
-            boolean dry = view.puzzle().watering() && view.snapshot().dryCells().contains(new RobotSimulation.Position(cell,0));
+            boolean dry = view.puzzle().watering() && view.snapshot().dryCells().contains(pos);
             Color podRim = view.puzzle().watering() ? (dry ? COL_AMBER : COL_CYAN) : hasRoverHere ? COL_CYAN
                 : (crop == RobotSimulation.Crop.EMPTY ? COL_EMERALD : Color.valueOf("475569"));
             drawBevelRect(box.x(), box.y(), box.width(), box.height(), 4f, podRim);
@@ -614,8 +640,9 @@ public final class HabitatRenderer implements Disposable {
                     shapes.rect(box.x() + 16f, box.y() + 62f, 4f, 6f);
                     shapes.rect(box.right() - 22f, box.y() + 38f, 4f, 6f);
                 }
-                if (wetFlashTimer[Math.min(cell, wetFlashTimer.length - 1)] > 0f) {
-                    float f = wetFlashTimer[Math.min(cell, wetFlashTimer.length - 1)] / 0.6f;
+                float wetTimer = wetFlashTimer.getOrDefault(pos, 0f);
+                if (wetTimer > 0f) {
+                    float f = wetTimer / 0.6f;
                     shapes.setColor(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, f * 0.45f);
                     shapes.rect(box.x(), box.y(), box.width(), box.height());
                 }
@@ -638,8 +665,9 @@ public final class HabitatRenderer implements Disposable {
                 crop == RobotSimulation.Crop.EMPTY ? Color.valueOf("1A100C") : Color.valueOf("261610"));
 
             // Pixel harvest expansion square pulse
-            if (harvestPopTimer[cell] > 0f) {
-                float p = 1f - harvestPopTimer[cell] / 0.45f;
+            float popTimer = harvestPopTimer.getOrDefault(pos, 0f);
+            if (popTimer > 0f) {
+                float p = 1f - popTimer / 0.45f;
                 float ringAlpha = 1f - p;
                 float rad = 18f + p * 22f;
                 drawSquareOutline(plantX - rad, plantY - rad, rad * 2f, rad * 2f, 3f,
@@ -662,7 +690,7 @@ public final class HabitatRenderer implements Disposable {
         }
 
         // Smooth Rover position in world coordinates
-        HabitatWorld.Box roverBox = HabitatWorld.roverBayBox(visualRoverCellX, visualRoverCellY, cols);
+        HabitatWorld.Box roverBox = HabitatWorld.roverBayBox(visualRoverCellX, visualRoverCellY, cols, 1);
         float roverCx = roverBox.centerX();
         float roverCy = roverBox.centerY();
 
@@ -699,13 +727,15 @@ public final class HabitatRenderer implements Disposable {
         batch.begin();
         batch.setColor(Color.WHITE);
         for (int cell = 0; cell < cols; cell++) {
+            RobotSimulation.Position pos = new RobotSimulation.Position(cell, 0);
             HabitatWorld.Box box = HabitatWorld.hydroCellBox(cell, 0, cols);
             RobotSimulation.Crop crop = view.snapshot().crops()
-                .getOrDefault(new RobotSimulation.Position(cell, 0), RobotSimulation.Crop.EMPTY);
+                .getOrDefault(pos, RobotSimulation.Crop.EMPTY);
             float plantX = cols <= 2 ? box.x() + 90f : box.centerX();
             float plantY = cols <= 2 ? box.y() + 52f : box.y() + 80f;
             float breathe = HabitatUi.isReducedMotion() ? 1f : (1f + 0.03f * (float) Math.sin(animTime * 2.5f + cell));
-            float popScale = harvestPopTimer[cell] > 0f ? (1f + harvestPopTimer[cell] * 0.40f) : 1f;
+            float popTimer = harvestPopTimer.getOrDefault(pos, 0f);
+            float popScale = popTimer > 0f ? (1f + popTimer * 0.40f) : 1f;
             float size = 48f * (crop == RobotSimulation.Crop.EMPTY ? 1f : breathe * popScale);
             TextureRegion cropSprite = crop == RobotSimulation.Crop.RIPE ? cropFrames[0]
                 : (crop == RobotSimulation.Crop.YOUNG ? cropFrames[1] : cropFrames[2]);
@@ -724,25 +754,191 @@ public final class HabitatRenderer implements Disposable {
 
         for (int cell = 0; cell < cols; cell++) {
             HabitatWorld.Box box = HabitatWorld.hydroCellBox(cell, 0, cols);
-            boolean hasRoverHere = view.snapshot().robot().x() == cell;
+            boolean hasRoverHere = view.snapshot().robot().x() == cell && view.snapshot().robot().y() == 0;
             String coord = "(" + cell + ",0)";
             layout.setText(font, coord);
             font.setColor(hasRoverHere ? COL_CYAN : COL_TEXT_MAIN);
             font.draw(batch, coord, box.centerX() - layout.width * 0.5f, gy + 26f);
             if (view.puzzle().watering()) {
-                boolean dry = view.snapshot().dryCells().contains(new RobotSimulation.Position(cell,0));
+                boolean dry = view.snapshot().dryCells().contains(new RobotSimulation.Position(cell, 0));
                 String moisture = dry ? "KERING" : "LEMBAP";
-                layout.setText(font,moisture); font.setColor(dry ? COL_AMBER : COL_CYAN);
-                font.draw(batch,moisture,box.centerX()-layout.width*0.5f,box.top()+18f);
+                layout.setText(font, moisture);
+                font.setColor(dry ? COL_AMBER : COL_CYAN);
+                font.draw(batch, moisture, box.centerX() - layout.width * 0.5f, box.top() + 18f);
             }
         }
         font.setColor(Color.WHITE);
         batch.end();
     }
 
+    /** Multi-row branching root network rendering (e.g. B1 7x5 inside Bio-Dome GARDEN). */
+    private void drawMultiRowRootPuzzle(
+        RunCoordinator.View view,
+        boolean roverHovered,
+        boolean roverNearby,
+        HabitatWorld.Mode mode,
+        float pulse,
+        int cols,
+        int rows
+    ) {
+        boolean completed = view.status() == RunCoordinator.Status.SUCCESS;
+        boolean running = view.status() == RunCoordinator.Status.PREPARING
+            || view.status() == RunCoordinator.Status.RUNNING
+            || view.status() == RunCoordinator.Status.REPLAYING;
+        java.util.Set<RobotSimulation.Position> blocked = view.puzzle().fixture().blocked();
+
+        enableSafeAlphaBlend();
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        Color frameColor = completed ? COL_EMERALD : (running ? COL_CYAN : Color.valueOf("334155"));
+        float gx = HabitatWorld.GARDEN.x(), gy = HabitatWorld.GARDEN.y();
+        float gw = HabitatWorld.GARDEN.width(), gh = HabitatWorld.GARDEN.height();
+        drawBevelRect(gx, gy, gw, gh, 6f, frameColor);
+        drawBevelRect(gx + 3f, gy + 3f, gw - 6f, gh - 6f, 5f, Color.valueOf("0A111A"));
+
+        // Connect adjacent passable tiles as root channels (blocked tiles are left dark/unrendered).
+        for (int y = 0; y < rows; y++) {
+            for (int x = 0; x < cols; x++) {
+                RobotSimulation.Position pos = new RobotSimulation.Position(x, y);
+                if (blocked.contains(pos)) continue;
+                HabitatWorld.Box a = HabitatWorld.hydroCellBox(x, y, cols, rows);
+                if (x + 1 < cols && !blocked.contains(new RobotSimulation.Position(x + 1, y))) {
+                    HabitatWorld.Box b = HabitatWorld.hydroCellBox(x + 1, y, cols, rows);
+                    shapes.setColor(Color.valueOf("2C1D14"));
+                    shapes.rect(a.centerX(), a.centerY() - 6f, b.centerX() - a.centerX(), 12f);
+                    shapes.setColor(Color.valueOf("5C3A24"));
+                    shapes.rect(a.centerX(), a.centerY() - 3f, b.centerX() - a.centerX(), 6f);
+                }
+                if (y + 1 < rows && !blocked.contains(new RobotSimulation.Position(x, y + 1))) {
+                    HabitatWorld.Box b = HabitatWorld.hydroCellBox(x, y + 1, cols, rows);
+                    shapes.setColor(Color.valueOf("2C1D14"));
+                    shapes.rect(a.centerX() - 6f, a.centerY(), 12f, b.centerY() - a.centerY());
+                    shapes.setColor(Color.valueOf("5C3A24"));
+                    shapes.rect(a.centerX() - 3f, a.centerY(), 6f, b.centerY() - a.centerY());
+                }
+            }
+        }
+
+        boolean failedRun = view.status() == RunCoordinator.Status.INCOMPLETE
+            || view.status() == RunCoordinator.Status.LIMIT_EXCEEDED;
+        RobotSimulation.Position robot = view.snapshot().robot();
+
+        for (int y = 0; y < rows; y++) {
+            for (int x = 0; x < cols; x++) {
+                RobotSimulation.Position pos = new RobotSimulation.Position(x, y);
+                if (blocked.contains(pos)) continue;
+                HabitatWorld.Box box = HabitatWorld.hydroCellBox(x, y, cols, rows);
+                boolean hasRoverHere = robot.x() == x && robot.y() == y;
+                boolean dry = view.snapshot().dryCells().contains(pos);
+
+                Color rim = dry ? COL_AMBER : (hasRoverHere ? COL_CYAN : Color.valueOf("2A6F7F"));
+                Color fill = dry ? Color.valueOf("5A3016") : Color.valueOf("133842");
+                drawBevelRect(box.x(), box.y(), box.width(), box.height(), 3f, rim);
+                drawBevelRect(box.x() + 2f, box.y() + 2f, box.width() - 4f, box.height() - 4f, 2f, fill);
+
+                if (dry) {
+                    shapes.setColor(Color.valueOf("231208"));
+                    shapes.rect(box.x() + 6f, box.y() + 8f, 10f, 2f);
+                    shapes.rect(box.x() + 14f, box.y() + 10f, 2f, 6f);
+                    shapes.setColor(COL_AMBER);
+                    shapes.rect(box.right() - 8f, box.top() - 8f, 4f, 4f);
+                } else {
+                    shapes.setColor(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, 0.25f);
+                    shapes.rect(box.x() + 5f, box.y() + 6f, box.width() - 10f, 2f);
+                    shapes.rect(box.x() + 5f, box.y() + 14f, box.width() - 10f, 2f);
+                }
+
+                float wetTimer = wetFlashTimer.getOrDefault(pos, 0f);
+                if (wetTimer > 0f) {
+                    float f = wetTimer / 0.6f;
+                    shapes.setColor(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, f * 0.55f);
+                    shapes.rect(box.x(), box.y(), box.width(), box.height());
+                }
+
+                if (hasRoverHere) {
+                    drawPixelCornerBrackets(box, COL_CYAN, 2f, 6f, 2f, 0.95f);
+                }
+
+                if (failedRun && dry) {
+                    float a = 0.55f + 0.4f * pulse;
+                    drawSquareOutline(box.x() - 2f, box.y() - 2f, box.width() + 4f, box.height() + 4f, 2.5f,
+                        new Color(COL_CORAL.r, COL_CORAL.g, COL_CORAL.b, a));
+                }
+            }
+        }
+
+        HabitatWorld.Box roverBox = HabitatWorld.roverBayBox(visualRoverCellX, visualRoverCellY, cols, rows);
+        float roverCx = roverBox.centerX();
+        float roverCy = roverBox.centerY();
+
+        if (statusPulseTimer > 0f) {
+            float prog = 1f - statusPulseTimer / 0.65f;
+            float rad = 16f + prog * 22f;
+            drawSquareOutline(roverCx - rad, roverCy - rad, rad * 2f, rad * 2f, 2.5f,
+                new Color(statusPulseColor.r, statusPulseColor.g, statusPulseColor.b, (1f - prog) * 0.9f));
+        }
+
+        if ((roverHovered || roverNearby) && mode == HabitatWorld.Mode.EXPLORING) {
+            float pad = 18f + 1.5f * pulse;
+            HabitatWorld.Box hoverBox = new HabitatWorld.Box(roverCx - pad, roverCy - pad, pad * 2f, pad * 2f);
+            shapes.setColor(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, roverHovered ? 0.22f : 0.12f);
+            shapes.rect(hoverBox.x(), hoverBox.y(), hoverBox.width(), hoverBox.height());
+            drawPixelCornerBrackets(hoverBox, COL_CYAN, 0f, 7f, 2f, roverHovered ? 0.95f : 0.72f);
+        }
+
+        shapes.end();
+
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        float rW = 28f, rH = 24f;
+        batch.draw(
+            roverRegion,
+            roverCx - rW * 0.5f, roverCy - rH * 0.5f,
+            rW * 0.5f, rH * 0.5f,
+            rW, rH,
+            1f, 1f,
+            visualRoverAngleDeg
+        );
+
+        // Compact labels for root tips & dry cells so the 7x5 grid stays legible without overlap.
+        float oldScaleX = font.getData().scaleX;
+        float oldScaleY = font.getData().scaleY;
+        font.getData().setScale(oldScaleX * 0.72f, oldScaleY * 0.72f);
+        for (int y = 0; y < rows; y++) {
+            for (int x = 0; x < cols; x++) {
+                RobotSimulation.Position pos = new RobotSimulation.Position(x, y);
+                if (blocked.contains(pos)) continue;
+                boolean dry = view.snapshot().dryCells().contains(pos);
+                int neighbors = 0;
+                if (x > 0 && !blocked.contains(new RobotSimulation.Position(x - 1, y))) neighbors++;
+                if (x + 1 < cols && !blocked.contains(new RobotSimulation.Position(x + 1, y))) neighbors++;
+                if (y > 0 && !blocked.contains(new RobotSimulation.Position(x, y - 1))) neighbors++;
+                if (y + 1 < rows && !blocked.contains(new RobotSimulation.Position(x, y + 1))) neighbors++;
+                if (neighbors != 1 && !dry) continue;
+                HabitatWorld.Box box = HabitatWorld.hydroCellBox(x, y, cols, rows);
+                String tag = dry ? "KERING" : "(" + x + "," + y + ")";
+                layout.setText(font, tag);
+                font.setColor(dry ? COL_AMBER : COL_TEXT_MAIN);
+                float tx = Math.max(gx + 6f, Math.min(gx + gw - layout.width - 6f, box.centerX() - layout.width * 0.5f));
+                float ty = y == rows - 1 ? box.y() - 2f : box.top() + layout.height + 2f;
+                if (ty > gy + gh - 5f) ty = box.y() - 2f;
+                font.draw(batch, tag, tx, ty);
+            }
+        }
+        font.getData().setScale(oldScaleX, oldScaleY);
+        font.setColor(Color.WHITE);
+        batch.end();
+    }
+
     private void updateAstronautAnimation(HabitatWorld world, float dt, boolean reducedMotion) {
+        updateJumpEffects(world, dt, reducedMotion);
         float speed = world.currentSpeed();
-        if (speed > 14f) {
+        if (world.isAirborne()) {
+            // No steps or dust trail in the air; turning still follows the movement direction.
+            if (speed > 14f) faceMovement(world);
+            footstepTimer = 0.08f;
+            dustSpawnTimer = 0f;
+        } else if (speed > 14f) {
             float speedFactor = Math.min(1.2f, speed / HabitatWorld.SPEED);
             walkTimer += dt * speedFactor;
             footstepTimer -= dt * speedFactor;
@@ -750,13 +946,7 @@ public final class HabitatRenderer implements Disposable {
                 footstepTimer = 0.34f;
                 SoundBank.playVaried(SoundBank.Sfx.FOOTSTEP, 0.12f);
             }
-            float fx = world.vx();
-            float fy = world.vy();
-            if (Math.abs(fx) >= Math.abs(fy)) {
-                astroDir = fx > 0f ? 3 : 2;
-            } else {
-                astroDir = fy > 0f ? 1 : 0;
-            }
+            faceMovement(world);
             if (!reducedMotion) {
                 dustSpawnTimer -= dt;
                 if (dustSpawnTimer <= 0f) {
@@ -804,6 +994,44 @@ public final class HabitatRenderer implements Disposable {
         }
     }
 
+    private void faceMovement(HabitatWorld world) {
+        float fx = world.vx();
+        float fy = world.vy();
+        if (Math.abs(fx) >= Math.abs(fy)) {
+            astroDir = fx > 0f ? 3 : 2;
+        } else {
+            astroDir = fy > 0f ? 1 : 0;
+        }
+    }
+
+    /** Takeoff and landing feedback; reduced motion keeps the jump and sound but skips dust and squash. */
+    private void updateJumpEffects(HabitatWorld world, float dt, boolean reducedMotion) {
+        squashTimer = Math.max(0f, squashTimer - dt);
+        boolean landed = world.landingCount() != seenLandings;
+        boolean tookOff = world.isAirborne() && (!wasAirborne || landed);
+        if (landed || tookOff) {
+            SoundBank.playVaried(SoundBank.Sfx.FOOTSTEP, 0.12f);
+            if (!reducedMotion) {
+                squashTimer = SQUASH_SECONDS;
+                int puffs = landed ? 10 : 5;
+                for (int i = 0; i < puffs; i++) {
+                    float side = i % 2 == 0 ? -1f : 1f;
+                    spawnParticle(
+                        world.x() + HabitatWorld.PLAYER_WIDTH * 0.5f + side * MathUtils.random(4f, 12f),
+                        world.y() + MathUtils.random(-3f, 3f),
+                        side * MathUtils.random(18f, 52f),
+                        MathUtils.random(4f, 18f),
+                        MathUtils.random(0.5f, 0.85f),
+                        MathUtils.random(4f, 6f),
+                        new Color(0.84f, 0.55f, 0.38f, 0.60f)
+                    );
+                }
+            }
+        }
+        seenLandings = world.landingCount();
+        wasAirborne = world.isAirborne();
+    }
+
     private static int computeEmoteFrame(HabitatWorld.Emote emote, float elapsed, boolean reducedMotion) {
         if (reducedMotion) return emote.iconFrame;
         return switch (emote) {
@@ -832,8 +1060,8 @@ public final class HabitatRenderer implements Disposable {
             trackedScenario = view.scenarioId();
             if (freshRun) {
                 harvestTagTimer = 0f;
-                java.util.Arrays.fill(harvestPopTimer, 0f);
-                java.util.Arrays.fill(wetFlashTimer, 0f);
+                harvestPopTimer.clear();
+                wetFlashTimer.clear();
                 prevDry.clear();
                 prevDry.addAll(snap.dryCells());
                 prevRoverCellX = cellX;
@@ -872,20 +1100,21 @@ public final class HabitatRenderer implements Disposable {
             }
         }
 
+        int cols = view.puzzle().columns();
+        int rows = view.puzzle().rows();
         for (Map.Entry<RobotSimulation.Position, RobotSimulation.Crop> entry : snap.crops().entrySet()) {
             RobotSimulation.Position pos = entry.getKey();
             RobotSimulation.Crop cur = entry.getValue();
             RobotSimulation.Crop prev = prevCrops.get(pos);
             if (prev == RobotSimulation.Crop.RIPE && cur == RobotSimulation.Crop.EMPTY) {
-                int idx = Math.max(0, Math.min(harvestPopTimer.length - 1, pos.x()));
-                harvestPopTimer[idx] = 0.45f;
+                harvestPopTimer.put(pos, 0.45f);
                 SoundBank.play(SoundBank.Sfx.HARVEST);
-                HabitatWorld.Box pod = HabitatWorld.hydroCellBox(pos.x(), pos.y(), 2);
-                HabitatWorld.Box rover = HabitatWorld.roverBayBox(visualRoverCellX, visualRoverCellY, view.puzzle().columns());
+                HabitatWorld.Box pod = HabitatWorld.hydroCellBox(pos.x(), pos.y(), cols, rows);
+                HabitatWorld.Box rover = HabitatWorld.roverBayBox(visualRoverCellX, visualRoverCellY, cols, rows);
                 beamFromX = rover.centerX() + 14f;
                 beamFromY = rover.centerY();
-                beamToX = view.puzzle().columns() <= 2 ? pod.x() + 90f : pod.centerX();
-                beamToY = view.puzzle().columns() <= 2 ? pod.y() + 52f : pod.y() + 80f;
+                beamToX = cols <= 2 ? pod.x() + 90f : pod.centerX();
+                beamToY = cols <= 2 ? pod.y() + 52f : pod.y() + 80f;
                 scanBeamTimer = 0.36f;
                 harvestTagTimer = 0.75f;
                 harvestTagX = beamToX;
@@ -913,15 +1142,15 @@ public final class HabitatRenderer implements Disposable {
         // Dry -> wet transition: splash burst + flash on that plot
         for (RobotSimulation.Position p : prevDry) {
             if (!snap.dryCells().contains(p)) {
-                int idx = Math.max(0, Math.min(wetFlashTimer.length - 1, p.x()));
-                wetFlashTimer[idx] = 0.6f;
+                wetFlashTimer.put(p, 0.6f);
                 SoundBank.play(SoundBank.Sfx.WATER);
                 if (!reducedMotion) {
-                    HabitatWorld.Box pod = HabitatWorld.hydroCellBox(p.x(), p.y(), view.puzzle().columns());
+                    HabitatWorld.Box pod = HabitatWorld.hydroCellBox(p.x(), p.y(), cols, rows);
+                    float splashY = rows > 1 ? pod.centerY() : pod.y() + 70f;
                     for (int k = 0; k < 8; k++) {
                         float ang = MathUtils.PI * (0.15f + 0.7f * k / 7f);
                         float spd = MathUtils.random(26f, 52f);
-                        spawnParticle(pod.centerX(), pod.y() + 70f,
+                        spawnParticle(pod.centerX(), splashY,
                             MathUtils.cos(ang) * spd * 0.6f, MathUtils.sin(ang) * spd,
                             0.5f, 4f, k % 2 == 0 ? COL_CYAN : Color.valueOf("A5F3FC"));
                     }
@@ -960,23 +1189,41 @@ public final class HabitatRenderer implements Disposable {
         }
 
         if (dt > 0f) {
-            for (int i = 0; i < wetFlashTimer.length; i++) {
-                if (wetFlashTimer[i] > 0f) wetFlashTimer[i] = Math.max(0f, wetFlashTimer[i] - dt);
-            }
+            decrementTimers(wetFlashTimer, dt);
             if (scanBeamTimer > 0f) scanBeamTimer = Math.max(0f, scanBeamTimer - dt);
             if (statusPulseTimer > 0f) statusPulseTimer = Math.max(0f, statusPulseTimer - dt);
             if (harvestTagTimer > 0f) harvestTagTimer = Math.max(0f, harvestTagTimer - dt);
-            for (int i = 0; i < harvestPopTimer.length; i++) {
-                if (harvestPopTimer[i] > 0f) {
-                    harvestPopTimer[i] = Math.max(0f, harvestPopTimer[i] - dt);
-                }
-            }
+            decrementTimers(harvestPopTimer, dt);
+        }
+    }
+
+    private static void decrementTimers(Map<RobotSimulation.Position, Float> timers, float dt) {
+        var it = timers.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            float next = entry.getValue() - dt;
+            if (next <= 0f) it.remove();
+            else entry.setValue(next);
         }
     }
 
     private static float lerpAngleDeg(float current, float target, float alpha) {
         float diff = ((target - current + 540f) % 360f) - 180f;
         return current + diff * alpha;
+    }
+
+    /** Small stepped pixel ellipse, generated here so no new image file is needed. */
+    private Texture makeJumpShadow() {
+        int w = 14, h = 5;
+        Pixmap pixmap = new Pixmap(w, h, Pixmap.Format.RGBA8888);
+        pixmap.setColor(0.10f, 0.03f, 0.02f, 1f);
+        int[] inset = {4, 1, 0, 1, 4};
+        for (int y = 0; y < h; y++) pixmap.drawLine(inset[y], y, w - 1 - inset[y], y);
+        Texture texture = new Texture(pixmap);
+        texture.setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
+        pixmap.dispose();
+        ownedTextures.add(texture);
+        return texture;
     }
 
     private void spawnParticle(float x, float y, float vx, float vy, float life, float size, Color color) {
@@ -1100,9 +1347,11 @@ public final class HabitatRenderer implements Disposable {
     }
 
     private void drawWorldBadge(String text, float centerX, float centerY, Color borderCol, Color textCol, boolean active) {
+        float baseScale = font.getData().scaleX;
+        font.getData().setScale(baseScale * labelScale);
         layout.setText(font, text);
-        float padX = 11f;
-        float padY = 6f;
+        float padX = 11f * labelScale;
+        float padY = 6f * labelScale;
         float bw = layout.width + padX * 2f;
         float bh = layout.height + padY * 2f;
         float bx = Math.round(centerX - bw * 0.5f);
@@ -1119,6 +1368,7 @@ public final class HabitatRenderer implements Disposable {
         font.setColor(textCol);
         font.draw(batch, text, bx + padX, by + bh - padY);
         font.setColor(Color.WHITE);
+        font.getData().setScale(baseScale);
         batch.end();
     }
 

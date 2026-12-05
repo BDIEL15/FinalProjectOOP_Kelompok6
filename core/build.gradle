@@ -94,3 +94,23 @@ tasks.register('patternTest', JavaExec) {
   mainClass = 'com.marsreboot.robot.PatternBehaviorTest'
 }
 check.dependsOn patternTest
+
+// Cutscene timing, script validation, asset references and subtitle glyphs; no OpenGL required.
+tasks.register('cutsceneTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.cutscene.CutsceneTest'
+  args rootProject.file('assets').absolutePath
+}
+check.dependsOn cutsceneTest
+
+// Puzzle dialogue content, playback and triggers; no OpenGL or Python required.
+tasks.register('dialogueTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.dialogue.DialogueTest'
+  args rootProject.file('assets').absolutePath
+}
+check.dependsOn dialogueTest

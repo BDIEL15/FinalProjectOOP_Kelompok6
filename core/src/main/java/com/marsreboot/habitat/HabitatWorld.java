@@ -3,17 +3,24 @@ package com.marsreboot.habitat;
 import java.util.List;
 
 /**
- * Astronaut exploration, smooth velocity physics, outpost colliders, and Rover click hit-testing.
+ * Astronaut exploration, smooth velocity physics, Mars-gravity jumps, outpost colliders, and Rover click hit-testing.
  * Contains no Python simulation rules, action costs, or rendering dependencies.
  */
 public final class HabitatWorld {
     public static final float WIDTH = 1680f, HEIGHT = 1040f;
-    public static final float CAMERA_WIDTH = 720f, CAMERA_HEIGHT = 450f;
+    public static final float CAMERA_WIDTH = 960f, CAMERA_HEIGHT = 600f;
     public static final float PLAYER_WIDTH = 28f, PLAYER_HEIGHT = 32f;
     public static final float SPEED = 210f;
     public static final float ACCEL_RATE = 18f, DECEL_RATE = 15f;
     public static final float INTERACTION_RANGE = 82f;
     private static final float FIXED_STEP = 1f / 120f;
+
+    /** Jump physics use real units: about 0.98 m high and 1.46 s long on Mars (0.37 m and 0.55 s on Earth). */
+    public static final float MARS_GRAVITY = 3.71f; // m/s2
+    public static final float JUMP_SPEED = 2.7f;    // m/s at takeoff
+    public static final float UNITS_PER_METER = 24f;
+    private static final float AIR_CONTROL_RATE = 1.5f;
+    private static final float JUMP_BUFFER = 0.12f;
 
     public record Box(float x, float y, float width, float height) {
         public float right() { return x + width; }
@@ -79,6 +86,10 @@ public final class HabitatWorld {
     private Mode mode = Mode.EXPLORING;
     private Emote activeEmote;
     private float emoteElapsed;
+    private boolean airborne;
+    private float jumpMeters, jumpVelocity; // Height is visual; x/y stay the ground position.
+    private float jumpBuffer;
+    private int landingCount;
 
     public float x() { return x; }
     public float y() { return y; }
@@ -92,9 +103,42 @@ public final class HabitatWorld {
     public float emoteElapsed() { return emoteElapsed; }
     public boolean isEmoting() { return activeEmote != null; }
     public List<Box> colliders() { return colliders; }
+    public boolean isAirborne() { return airborne; }
+    /** Height above the ground position, in world units. */
+    public float jumpHeight() { return jumpMeters * UNITS_PER_METER; }
+    /** Increases on every landing, so presentation effects never miss one. */
+    public int landingCount() { return landingCount; }
+
+    /** Starts a jump. A press just before landing is remembered briefly and used once. */
+    public boolean jump() {
+        if (mode != Mode.EXPLORING) return false;
+        if (airborne) {
+            jumpBuffer = JUMP_BUFFER;
+            return false;
+        }
+        cancelEmote();
+        airborne = true;
+        jumpVelocity = JUMP_SPEED;
+        jumpBuffer = 0f;
+        return true;
+    }
+
+    private void advanceJump(float step) {
+        if (!airborne) return;
+        jumpBuffer = Math.max(0f, jumpBuffer - step);
+        jumpMeters += jumpVelocity * step - 0.5f * MARS_GRAVITY * step * step;
+        jumpVelocity -= MARS_GRAVITY * step;
+        if (jumpMeters > 0f || jumpVelocity > 0f) return;
+        jumpMeters = 0f;
+        jumpVelocity = 0f;
+        airborne = false;
+        landingCount++;
+        if (jumpBuffer > 0f) jump();
+        jumpBuffer = 0f;
+    }
 
     public void playEmote(Emote emote) {
-        if (mode != Mode.EXPLORING || emote == null) return;
+        if (mode != Mode.EXPLORING || emote == null || airborne) return;
         vx = 0f;
         vy = 0f;
         activeEmote = emote;
@@ -111,7 +155,7 @@ public final class HabitatWorld {
     }
 
     public boolean isPlayerHit(float worldX, float worldY) {
-        return playerBounds().contains(worldX, worldY, 14f);
+        return !airborne && playerBounds().contains(worldX, worldY, 14f);
     }
 
     public void move(float horizontal, float vertical, float delta) {
@@ -120,6 +164,10 @@ public final class HabitatWorld {
             vx = 0f;
             vy = 0f;
             cancelEmote();
+            // Opening a panel in the air still lets the astronaut land.
+            for (float left = Math.min(delta, 10f); airborne && left > 1e-6f; left -= FIXED_STEP) {
+                advanceJump(Math.min(left, FIXED_STEP));
+            }
             return;
         }
         float inputLen = (float) Math.hypot(horizontal, vertical);
@@ -141,13 +189,15 @@ public final class HabitatWorld {
 
         // Sub-step exponential acceleration & deceleration so curves stay frame-rate independent.
         float remaining = Math.min(delta, 10f);
-        float rate = inputLen > 0f ? ACCEL_RATE : DECEL_RATE;
         while (remaining > 1e-6f) {
             float step = Math.min(remaining, FIXED_STEP);
+            // Momentum carries through the air; steering there is weak and braking needs the ground.
+            float rate = airborne ? (inputLen > 0f ? AIR_CONTROL_RATE : 0f) : (inputLen > 0f ? ACCEL_RATE : DECEL_RATE);
+            advanceJump(step);
             float alpha = 1f - (float) Math.exp(-rate * step);
             vx += (targetVx - vx) * alpha;
             vy += (targetVy - vy) * alpha;
-            if (inputLen == 0f && Math.hypot(vx, vy) < 0.8f) {
+            if (!airborne && inputLen == 0f && Math.hypot(vx, vy) < 0.8f) {
                 vx = 0f;
                 vy = 0f;
                 break;
@@ -242,28 +292,67 @@ public final class HabitatWorld {
 
     /** Shared ground-truth grid bed metrics inside Bio-Dome GARDEN so renderer, click hit-tests, and tests match. */
     public static Box hydroCellBox(int cellX, int cellY, int cols) {
+        return hydroCellBox(cellX, cellY, cols, 1);
+    }
+
+    public static Box hydroCellBox(int cellX, int cellY, int cols, int rows) {
         int safeCols = Math.max(1, cols);
-        float cellW = safeCols <= 2 ? 124f : 82f;
-        float cellH = 104f;
-        float gap = safeCols <= 2 ? 28f : 12f;
-        float totalW = safeCols * cellW + (safeCols - 1) * gap;
+        int safeRows = Math.max(1, rows);
+        if (safeRows <= 1) {
+            float cellW = safeCols <= 2 ? 124f : 82f;
+            float cellH = 104f;
+            float gap = safeCols <= 2 ? 28f : 12f;
+            float totalW = safeCols * cellW + (safeCols - 1) * gap;
+            float startX = GARDEN.x + (GARDEN.width - totalW) * 0.5f;
+            float startY = GARDEN.y + 52f + cellY * (cellH + 14f);
+            return new Box(startX + cellX * (cellW + gap), startY, cellW, cellH);
+        }
+        float padX = 18f;
+        float padY = 12f;
+        float gapX = 10f;
+        float gapY = 8f;
+        float cellW = Math.min(44f, (GARDEN.width - padX * 2f - (safeCols - 1) * gapX) / safeCols);
+        float cellH = Math.min(34f, (GARDEN.height - padY * 2f - (safeRows - 1) * gapY) / safeRows);
+        float totalW = safeCols * cellW + (safeCols - 1) * gapX;
+        float totalH = safeRows * cellH + (safeRows - 1) * gapY;
         float startX = GARDEN.x + (GARDEN.width - totalW) * 0.5f;
-        float startY = GARDEN.y + 52f + cellY * (cellH + 14f);
-        return new Box(startX + cellX * (cellW + gap), startY, cellW, cellH);
+        float startY = GARDEN.y + (GARDEN.height - totalH) * 0.5f;
+        return new Box(startX + cellX * (cellW + gapX), startY + cellY * (cellH + gapY), cellW, cellH);
     }
 
     /** Shared visual/clickable Rover bay bounds for continuous (fractional or integer) rover cell position. */
     public static Box roverBayBox(float cellX, float cellY, int cols) {
-        int intCell = Math.max(0, Math.min(Math.max(1, cols) - 1, Math.round(cellX)));
-        Box baseLeft = hydroCellBox(0, Math.round(cellY), cols);
-        Box right = hydroCellBox(Math.min(1, Math.max(1, cols) - 1), Math.round(cellY), cols);
-        float stepX = cols > 1 ? (right.x - baseLeft.x) : 0f;
-        float xPos = baseLeft.x + cellX * stepX + 10f;
-        float yPos = baseLeft.y + 24f;
-        return new Box(xPos, yPos, 54f, 54f);
+        return roverBayBox(cellX, cellY, cols, 1);
+    }
+
+    public static Box roverBayBox(float cellX, float cellY, int cols, int rows) {
+        int safeCols = Math.max(1, cols);
+        int safeRows = Math.max(1, rows);
+        if (safeRows <= 1) {
+            Box baseLeft = hydroCellBox(0, Math.round(cellY), safeCols, 1);
+            Box right = hydroCellBox(Math.min(1, safeCols - 1), Math.round(cellY), safeCols, 1);
+            float stepX = safeCols > 1 ? (right.x - baseLeft.x) : 0f;
+            float xPos = baseLeft.x + cellX * stepX + 10f;
+            float yPos = baseLeft.y + 24f;
+            return new Box(xPos, yPos, 54f, 54f);
+        }
+        Box b00 = hydroCellBox(0, 0, safeCols, safeRows);
+        Box b10 = hydroCellBox(Math.min(1, safeCols - 1), 0, safeCols, safeRows);
+        Box b01 = hydroCellBox(0, Math.min(1, safeRows - 1), safeCols, safeRows);
+        float stepX = safeCols > 1 ? (b10.x - b00.x) : 0f;
+        float stepY = safeRows > 1 ? (b01.y - b00.y) : 0f;
+        float rw = Math.min(28f, b00.width * 0.80f);
+        float rh = Math.min(24f, b00.height * 0.85f);
+        float cx = b00.centerX() + cellX * stepX;
+        float cy = b00.centerY() + cellY * stepY;
+        return new Box(cx - rw * 0.5f, cy - rh * 0.5f, rw, rh);
     }
 
     public static boolean isRoverHit(float worldX, float worldY, float roverCellX, float roverCellY, int cols) {
-        return roverBayBox(roverCellX, roverCellY, cols).contains(worldX, worldY, 22f);
+        return isRoverHit(worldX, worldY, roverCellX, roverCellY, cols, 1);
+    }
+
+    public static boolean isRoverHit(float worldX, float worldY, float roverCellX, float roverCellY, int cols, int rows) {
+        return roverBayBox(roverCellX, roverCellY, cols, rows).contains(worldX, worldY, rows > 1 ? 14f : 22f);
     }
 }

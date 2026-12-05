@@ -9,8 +9,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Render-thread controller; each worker owns an independent simulation and process. */
 public final class RunCoordinator implements AutoCloseable {
     public enum Status { READY, PREPARING, RUNNING, REPLAYING, SUCCESS, INCOMPLETE, ERROR, LIMIT_EXCEEDED, TIMEOUT, STOPPED }
-    public record Execution(Status status, Snapshot snapshot, List<Snapshot> trace, String output, String message, boolean reusable, List<Scenario> scenarios) {
-        public Execution { trace = List.copyOf(trace); scenarios = List.copyOf(scenarios); }
+    /** Presentation-only replay data; line 0 means the source line is unknown. */
+    public record ReplayStep(Snapshot snapshot, int line, boolean action) { }
+    public record Execution(Status status, Snapshot snapshot, List<Snapshot> trace, String output, String message, boolean reusable, List<Scenario> scenarios, List<ReplayStep> steps) {
+        public Execution {
+            trace = List.copyOf(trace); scenarios = List.copyOf(scenarios);
+            steps = steps.isEmpty() ? trace.stream().map(s -> new ReplayStep(s, 0, true)).toList() : List.copyOf(steps);
+        }
+        public Execution(Status status,Snapshot snapshot,List<Snapshot> trace,String output,String message,boolean reusable,List<Scenario> scenarios) {
+            this(status,snapshot,trace,output,message,reusable,scenarios,List.of());
+        }
         public Execution(Status status,Snapshot snapshot,List<Snapshot> trace,String output,String message,boolean reusable) {
             this(status,snapshot,trace,output,message,reusable,List.of());
         }
@@ -21,7 +29,7 @@ public final class RunCoordinator implements AutoCloseable {
     public record Scenario(String id, Execution result) { }
     public record View(long generation, Status status, Snapshot snapshot, String output, String message,
                        boolean canRun, boolean canStop, boolean completed, PuzzleDefinition puzzle, String scenarioId, int scenarioNumber,
-                       int scenarioCount, int scenariosPassed, int totalActions, int totalWaterUsed) { }
+                       int scenarioCount, int scenariosPassed, int totalActions, int totalWaterUsed, int activeLine) { }
     @FunctionalInterface public interface Bridge {
         Execution execute(String source, long generation, AtomicBoolean cancelled, Runnable ready);
         default Bridge forPuzzle(PuzzleDefinition puzzle) {
@@ -29,6 +37,7 @@ public final class RunCoordinator implements AutoCloseable {
             return this;
         }
     }
+    private static final float ACTION_SECONDS = 0.35f, SENSOR_SECONDS = 0.15f;
     private final Bridge bridge;
     private PuzzleDefinition puzzle = PuzzleDefinition.ONE;
     private final java.util.Set<PuzzleDefinition> completedPuzzles = java.util.EnumSet.noneOf(PuzzleDefinition.class);
@@ -47,27 +56,24 @@ public final class RunCoordinator implements AutoCloseable {
     private String output = "", message = "Panen dua tanaman matang. Maksimal 6 aksi.";
     private Execution replay;
     private boolean stageFinished;
-    private int replayIndex;
+    private int replayIndex, activeLine;
     private float replayTime;
 
     public RunCoordinator(Bridge bridge) { this.bridge = bridge; }
     private Snapshot initial() { return new RobotSimulation(puzzle.fixture(activeScenario)).snapshot(); }
     public boolean isCompleted(PuzzleDefinition p) { return completedPuzzles.contains(p); }
+    public boolean isUnlocked(PuzzleDefinition p) {
+        PuzzleDefinition req = java.util.Objects.requireNonNull(p).prerequisite();
+        return req == null || isCompleted(req);
+    }
 
     public boolean selectPuzzle(PuzzleDefinition selected) {
-        if (closed || blocked || future != null || replay != null
-            || (selected == PuzzleDefinition.TWO
-            && !isCompleted(PuzzleDefinition.ONE))
-            || (selected == PuzzleDefinition.THREE
-            && !isCompleted(PuzzleDefinition.TWO))
-            || (selected == PuzzleDefinition.FOUR
-            && !isCompleted(PuzzleDefinition.THREE))
-            || (selected == PuzzleDefinition.FIVE
-            && !isCompleted(PuzzleDefinition.FOUR))) {
+        java.util.Objects.requireNonNull(selected);
+        if (closed || blocked || future != null || replay != null || !isUnlocked(selected)) {
             return false;
         }
 
-        puzzle = java.util.Objects.requireNonNull(selected);
+        puzzle = selected;
         completed = isCompleted(selected);
         reset();
         message = puzzle.instruction() + " Maksimal "
@@ -82,7 +88,7 @@ public final class RunCoordinator implements AutoCloseable {
         }
         generation++;
         activeScenario = scenariosPassed = totalActions = totalWaterUsed = 0;
-        visible = initial(); output = ""; ready = false;
+        visible = initial(); output = ""; ready = false; activeLine = 0;
         status = Status.PREPARING; message = "Menyiapkan Python bundel...";
         cancellation = new AtomicBoolean();
         long id = generation;
@@ -104,7 +110,7 @@ public final class RunCoordinator implements AutoCloseable {
     private void invalidate() {
         generation++;
         if (cancellation != null) cancellation.set(true);
-        replay = null; replayIndex = 0; replayTime = 0; stageFinished = false;
+        replay = null; replayIndex = 0; replayTime = 0; stageFinished = false; activeLine = 0;
     }
 
     /** Polls one bounded result, then presents action snapshots independent of simulation timing. */
@@ -137,15 +143,19 @@ public final class RunCoordinator implements AutoCloseable {
             replayTime += Math.max(0, Math.min(delta, 1));
             if (replayTime >= .35f) {
                 activeScenario++; replayIndex = 0; replayTime = 0; stageFinished = false;
-                visible = initial(); message = "Memutar skenario " + (activeScenario + 1) + "/" + puzzle.scenarioCount() + ".";
+                activeLine = 0; visible = initial(); message = "Memutar skenario " + (activeScenario + 1) + "/" + puzzle.scenarioCount() + ".";
             }
             return;
         }
         replayTime += Math.max(0, Math.min(delta, 1));
-        while (replayIndex < stage.trace().size() && replayTime >= 0.35f) {
-            visible = stage.trace().get(replayIndex++); replayTime -= 0.35f;
+        while (replayIndex < stage.steps().size()) {
+            ReplayStep step = stage.steps().get(replayIndex);
+            float seconds = step.action() ? ACTION_SECONDS : SENSOR_SECONDS;
+            if (replayTime < seconds) break;
+            visible = step.snapshot(); activeLine = step.line();
+            replayIndex++; replayTime -= seconds;
         }
-        if (replayIndex == stage.trace().size()) {
+        if (replayIndex == stage.steps().size()) {
             visible = stage.snapshot();
             totalActions += visible.actionCount(); totalWaterUsed += visible.waterUsed();
             if (stage.status() == Status.SUCCESS) scenariosPassed++;
@@ -165,7 +175,7 @@ public final class RunCoordinator implements AutoCloseable {
     public View view() {
         return new View(generation, status, visible, output, message,
             !closed && !blocked && future == null && replay == null, !closed && (replay != null || (future != null && !cancellation.get())), completed, puzzle, puzzle.scenarioId(activeScenario), activeScenario+1,
-            puzzle.scenarioCount(), scenariosPassed, totalActions, totalWaterUsed);
+            puzzle.scenarioCount(), scenariosPassed, totalActions, totalWaterUsed, activeLine);
     }
     @Override public void close() { if (closed) return; invalidate(); closed = true; worker.shutdown(); }
 }

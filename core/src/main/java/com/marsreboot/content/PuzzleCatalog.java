@@ -1,6 +1,8 @@
 package com.marsreboot.content;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class PuzzleCatalog {
 
@@ -103,9 +105,55 @@ public final class PuzzleCatalog {
                 )
             );
 
+            case "puzzle-b1" -> IRRIGATION_FACTORY.createPuzzle(
+                new IrrigationPuzzleConfig(
+                    puzzleId,
+                    rulesVersion,
+                    fixtureVersion,
+                    7,
+                    5,
+                    3,
+                    4,
+                    2,
+                    36,
+                    1024,
+                    b1BlockedTiles(),
+                    List.of(
+                        List.of(21, 3),
+                        List.of(27, 13)
+                    ),
+                    "b1"
+                )
+            );
+
             default -> throw new IllegalArgumentException(
                 "Unknown puzzle: " + puzzleId
             );
         };
+    }
+
+    /**
+     * 7x5 root map (top row y=4, start R at (3,4)):
+     * y=4: ...R...
+     * y=3: ooooooo
+     * y=2: ...o...
+     * y=1: ...oooo
+     * y=0: ...o...
+     */
+    private static Set<Integer> b1BlockedTiles() {
+        Set<Integer> passable = Set.of(
+            31,                         // y=4: (3,4)
+            21, 22, 23, 24, 25, 26, 27, // y=3: (0..6,3)
+            17,                         // y=2: (3,2)
+            10, 11, 12, 13,             // y=1: (3..6,1)
+            3                           // y=0: (3,0)
+        );
+        Set<Integer> blocked = new HashSet<>();
+        for (int i = 0; i < 7 * 5; i++) {
+            if (!passable.contains(i)) {
+                blocked.add(i);
+            }
+        }
+        return blocked;
     }
 }

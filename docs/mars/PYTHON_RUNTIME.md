@@ -68,3 +68,11 @@ Scenario p3-a memakai empat kolom, dua target ripe dan dua young, actionLimit 12
 water() -> bool dan needs_water() -> bool ditambahkan pada runner; host hanya mengizinkannya pada P4. Wire/version tetap, request memakai nama fungsi dan args array kosong. p4-a/p4-b memiliki sequence per arah/per proses baru; identitas skenario harus cocok. Batas startup/komputasi/API/action berlaku per skenario; output tampilan/penyimpanan log tetap satu buffer 64 baris/8 KiB per Run (ditambah satu notice), trace P4 maksimum 24 aksi.
 
 Execution.scenarios menyimpan daftar id dan subhasil/trace, tanpa duplikasi log. View.scenarioId/Number/Count menunjukkan skenario yang ditampilkan pada replay; scenariosPassed/totalActions/totalWaterUsed bertambah setelah tiap replay. Tidak menunjukkan progres komputasi live dari proses kedua sebelum result/replay tersedia. Kedua proses menjalankan source snapshot yang sama; hanya replay/hasil semua skenario yang sah dapat menyelesaikan P4. Pembatalan/cleanup/penolakan hasil lama serta namespace/fresh process existing tetap berlaku. Domain snapshot menambah dryCells/waterRemaining/waterUsed; UI tidak menyalin aturan. Referensi P4: per skenario 5 aksi/2 air, total 10/4.
+
+## Pembaruan baris replay — 30 November 2026
+
+Payload `request` dapat memuat `line`: baris terdalam dari kode pemain saat memanggil API, atau null. Field ini opsional, jadi `protocolVersion` tetap 1. Java memakainya hanya untuk tampilan. Nilai kosong, bukan integer, atau di luar source menjadi 0 dan tidak menggagalkan request, mengubah simulasi, atau mengubah skor.
+
+`Execution.steps` berisi `ReplayStep(snapshot, line, action)` untuk aksi dan sensor, sedangkan `trace` tetap hanya berisi aksi. Bila `steps` kosong, replay dibuat dari `trace` dengan baris 0. Tiap skenario menyimpan langkahnya sendiri. Batas aksi tetap 256; replay menampilkan maksimal 64 sensor per skenario. Sensor berikutnya tetap dijalankan dan dihitung.
+
+Aksi diputar 0,35 detik dan sensor 0,15 detik. Ini melengkapi keterangan replay 0,35 detik di atas. `View.activeLine` berubah bersama snapshot dan kembali ke 0 saat Run, Stop, Reset, atau ganti skenario. Nilai terakhir tetap tersedia setelah replay agar UI dapat menahannya sekitar 0,35 detik tanpa menunda hasil atau progres.

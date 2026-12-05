@@ -11,20 +11,45 @@ import java.util.*;
 
 /** Candidate content; concept-use verification is separate from world success. */
 public enum PuzzleDefinition {
-    ONE(1, 2), TWO(2, 4), THREE(3, 4), FOUR(4, 4), FIVE(5, 4);
-    private final int number, columns;
+    ONE(1, "P1", 2, 1),
+    TWO(2, "P2", 4, 1),
+    THREE(3, "P3", 4, 1),
+    FOUR(4, "P4", 4, 1),
+    FIVE(5, "P5", 4, 1),
+    B1(0, "B1", 7, 5);
 
-    PuzzleDefinition(int number, int columns) {
+    private final int number, columns, rows;
+    private final String code;
+
+    PuzzleDefinition(int number, String code, int columns, int rows) {
         this.number = number;
+        this.code = code;
         this.columns = columns;
+        this.rows = rows;
     }
 
     public int number() { return number; }
+    public String code() { return code; }
+    public String fileName() { return code.toLowerCase(Locale.ROOT) + ".py"; }
+    public boolean isBonus() { return this == B1; }
     public int columns() { return columns; }
+    public int rows() { return rows; }
+
+    /** Single source of truth for unlock order. B1 unlocks after P5 temporarily until P6 exists. */
+    public PuzzleDefinition prerequisite() {
+        return switch (this) {
+            case ONE -> null;
+            case TWO -> ONE;
+            case THREE -> TWO;
+            case FOUR -> THREE;
+            case FIVE -> FOUR;
+            case B1 -> FIVE; // Move to P6 once P6 is implemented.
+        };
+    }
 
     public int targetCount() {
         return switch (this) {
-            case THREE, FOUR, FIVE -> 2;
+            case THREE, FOUR, FIVE, B1 -> 2;
             case ONE, TWO -> columns;
         };
     }
@@ -41,6 +66,7 @@ public enum PuzzleDefinition {
             case THREE -> 5;
             case FOUR -> 10;
             case FIVE -> 15;
+            case B1 -> 50;
         };
     }
 
@@ -76,15 +102,49 @@ public enum PuzzleDefinition {
         return contentDefinition().getScenarios().size();
     }
 
-    public boolean watering() { return this == FOUR || this == FIVE; }
+    public boolean watering() { return this == FOUR || this == FIVE || this == B1; }
     public boolean rejectsYoungHarvest() { return this == THREE; }
 
     public EvaluationStrategy evaluationStrategy() {
         return switch (this) {
-            case ONE, TWO-> new HarvestEvaluation();
+            case ONE, TWO -> new HarvestEvaluation();
             case THREE -> new MatureHarvestEvaluation(new HarvestEvaluation());
-            case FOUR, FIVE -> new IrrigationEvaluation();
+            case FOUR, FIVE, B1 -> new IrrigationEvaluation();
         };
+    }
+
+    /** Short mission name shown in the mission window. */
+    public String title() {
+        return switch (this) {
+            case ONE -> "Panen Pertama";
+            case TWO -> "Panen Berulang";
+            case THREE -> "Sensor Panen";
+            case FOUR -> "Irigasi Hemat";
+            case FIVE -> "Kebun Berubah";
+            case B1 -> "Akar Kebun";
+        };
+    }
+
+    /** Limits for one attempt, worded for players. */
+    public String limits() {
+        if (!watering()) return actionLimit() + " aksi";
+        return actionLimit() + " aksi dan " + fixture().waterSupply() + " air per skenario, "
+            + scenarioCount() + " skenario";
+    }
+
+    /** Robot functions that are useful for this puzzle. */
+    public List<String> apiReference() {
+        List<String> api = new ArrayList<>();
+        if (watering()) {
+            api.add("needs_water() - cek petak kering (gratis)");
+            api.add("water() - siram petak (1 aksi, 1 air)");
+        } else {
+            api.add("harvest() - panen petak aktif (1 aksi)");
+            if (this == THREE) api.add("can_harvest() - cek tanaman matang (gratis)");
+        }
+        api.add("move(\"east\") - gerak satu petak (1 aksi). Arah lain: west, north, south");
+        api.add("get_pos() - posisi rover (x, y) (gratis)");
+        return api;
     }
 
     public String instruction() {
@@ -98,6 +158,10 @@ public enum PuzzleDefinition {
 
         if (this == FIVE) {
             return "Siram semua petak kering di tiga skenario yang berubah-ubah dengan satu kode yang sama. Air 2 unit/skenario; gunakan for dan needs_water().";
+        }
+
+        if (this == B1) {
+            return "Siram ujung akar kering di peta 7x5 pada dua skenario dengan satu kode. Air 2 unit dan 36 aksi/skenario; coba pakai fungsi def untuk tiap cabang.";
         }
 
         if (this == TWO) {
@@ -130,6 +194,12 @@ public enum PuzzleDefinition {
                 "Kebun berubah: posisi petak kering berbeda di tiga skenario (p5-a, p5-b, p5-c).",
                 "Program yang menghafal satu posisi akan gagal. Generalisasikan dengan loop for dan needs_water().",
                 "Batas: " + actionLimit() + " aksi dan 2 air per skenario. Satu kode harus lulus ketiganya."
+            );
+
+            case B1 -> List.of(
+                "Saluran akar Bio-Dome membentuk jaringan 7x5 dari batang atas (3,4) ke empat ujung cabang.",
+                "Petak di luar jalur akar terhalang: move() ke dinding mengembalikan False dan tetap memakai 1 aksi.",
+                "Batas: " + actionLimit() + " aksi dan 2 air per skenario (b1-a, b1-b). Latihan fungsi def belum dinilai otomatis."
             );
         };
     }
@@ -170,6 +240,12 @@ public enum PuzzleDefinition {
                 case 2 -> "Gabungkan loop for untuk memeriksa keempat petak dan sensor needs_water() sebelum water().";
                 default -> "for x in range(4):\n    if needs_water():\n        # siram petak kering\n    # pindah east bila belum di petak terakhir";
             };
+
+            case B1 -> switch (tier) {
+                case 1 -> "Semua empat ujung akar bercabang dari batang tengah x=3. Kunjungi ujungnya, cek air, lalu kembali ke batang.";
+                case 2 -> "Buat fungsi def dengan parameter arah pergi, arah pulang, dan jumlah langkah agar kode cabang tidak berulang.";
+                default -> "def rawat_cabang(pergi, pulang, panjang):\n    for i in range(panjang):\n        move(pergi)\n    # cek needs_water() lalu kembali dengan arah pulang";
+            };
         };
     }
 
@@ -181,6 +257,7 @@ public enum PuzzleDefinition {
                 case THREE -> "puzzle-3";
                 case FOUR -> "puzzle-4";
                 case FIVE -> "puzzle-5";
+                case B1 -> "puzzle-b1";
             },
             1,
             1
@@ -247,7 +324,7 @@ public enum PuzzleDefinition {
     }
 
     public String starter() {
-        if (this == ONE) return reference();
+        if (this == ONE) return "# Panen tanaman di petak ini.\nharvest()\n# Geser ke timur, panen lagi.\n";
 
         if (this == FOUR) return "# Dua skenario, satu kode. Periksa petak kering sebelum water().\nfor x in range(4):\n    # Gunakan needs_water() di sini.\n    if x < 3:\n        move(\"east\")\n";
 
@@ -262,11 +339,40 @@ public enum PuzzleDefinition {
                 + "        move(\"east\")\n";
         }
 
+        if (this == B1) {
+            return "# Akar Kebun (B1): peta 7x5, mulai dari (3, 4).\n"
+                + "# Kunjungi ujung akar, siram hanya yang kering (2 air/skenario).\n"
+                + "def rawat_cabang(pergi, pulang, panjang):\n"
+                + "    for i in range(panjang):\n"
+                + "        move(pergi)\n"
+                + "    # Periksa needs_water(), siram bila kering, lalu kembali ke batang.\n"
+                + "\n"
+                + "move(\"south\")\n";
+        }
+
         return "# Panen empat tanaman. Coba gunakan for.\nfor x in range(4):\n    harvest()\n    # Bergerak east jika masih ada petak berikutnya.\n";
     }
 
     public String reference() {
         if (this == FOUR || this == FIVE) return "for x in range(4):\n    if needs_water():\n        water()\n    if x < 3:\n        move(\"east\")";
+
+        if (this == B1) {
+            return "def rawat_cabang(pergi, pulang, panjang):\n"
+                + "    for i in range(panjang):\n"
+                + "        move(pergi)\n"
+                + "    if needs_water():\n"
+                + "        water()\n"
+                + "    for i in range(panjang):\n"
+                + "        move(pulang)\n"
+                + "\n"
+                + "move(\"south\")\n"
+                + "rawat_cabang(\"west\", \"east\", 3)\n"
+                + "rawat_cabang(\"east\", \"west\", 3)\n"
+                + "move(\"south\")\n"
+                + "move(\"south\")\n"
+                + "rawat_cabang(\"east\", \"west\", 3)\n"
+                + "rawat_cabang(\"south\", \"north\", 1)";
+        }
 
         if (this == ONE) return "harvest()\nmove(\"east\")\nharvest()";
 

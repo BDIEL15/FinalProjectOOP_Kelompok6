@@ -1,0 +1,38 @@
+{
+  "status": "Intro cutscene assets, 30 November 2026. Made at a team member's request; not yet reviewed by the team.",
+  "images": {
+    "origin": "AI-generated with Antigravity CLI 1.5.18 (image-generator, agent model gemini-4-argon-medium) from written briefs and this project's own sprites as references, then processed with tools/BakeCutsceneAssets.java. Art direction and review: Claude Code.",
+    "license": "Not verified. Before publishing, check the generator's terms and the course rules on AI-made assets.",
+    "known_limits": "The portrait sheet has 8 expressions instead of the 6 requested. Talking and blinking versions are missing because the image quota ran out.",
+    "assets": [
+      {"path": "cutscene/sky.png", "width": 1376, "height": 768, "role": "Dusk sky (opaque)"},
+      {"path": "cutscene/mountains.png", "width": 688, "height": 221, "role": "Distant mountains"},
+      {"path": "cutscene/dunes.png", "width": 688, "height": 210, "role": "Middle and near dunes"},
+      {"path": "cutscene/rocks.png", "width": 688, "height": 333, "role": "Foreground rock frame"},
+      {"path": "cutscene/storm.png", "width": 543, "height": 384, "role": "Dust storm wall"},
+      {"path": "cutscene/rocket.png", "width": 64, "height": 161, "role": "Crew rocket"},
+      {"path": "cutscene/pad.png", "width": 210, "height": 49, "role": "Launch pad"},
+      {"path": "cutscene/screen.png", "width": 344, "height": 192, "role": "Blank terminal screen (opaque); the game draws all text"},
+      {"path": "cutscene/portraits.png", "width": 344, "height": 192, "role": "4x2 astronaut expressions: worried, shocked, despairing, sad, tired, curious, relieved, determined"}
+    ]
+  },
+  "audio": {
+    "origin": "Synthesized by tools/GenerateCutsceneAudio.java (no third-party audio)",
+    "license": "Project-owned internal assets",
+    "format": "WAV 16-bit mono 22050 Hz",
+    "assets": [
+      {"path": "audio/cutscene/music_calm.wav", "role": "Shots 1-2, 16 s loop"},
+      {"path": "audio/cutscene/music_sad.wav", "role": "Shots 5-6, 16 s loop"},
+      {"path": "audio/cutscene/music_hope.wav", "role": "Shots 7-8, 16 s loop"},
+      {"path": "audio/cutscene/sfx_wind.wav", "role": "Light wind"},
+      {"path": "audio/cutscene/sfx_storm.wav", "role": "Dust storm"},
+      {"path": "audio/cutscene/sfx_rocket.wav", "role": "Rocket launch"},
+      {"path": "audio/cutscene/sfx_impact.wav", "role": "Antenna falls"},
+      {"path": "audio/cutscene/sfx_static.wav", "role": "Radio static"},
+      {"path": "audio/cutscene/sfx_alarm.wav", "role": "Lost signal alarm"},
+      {"path": "audio/cutscene/sfx_boot.wav", "role": "Rover starts"},
+      {"path": "audio/cutscene/sfx_type.wav", "role": "Terminal typing"},
+      {"path": "audio/cutscene/sfx_blip.wav", "role": "Subtitle typing"}
+    ]
+  }
+}

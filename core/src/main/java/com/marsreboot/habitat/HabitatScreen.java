@@ -3,9 +3,16 @@ package com.marsreboot.habitat;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.marsreboot.ExitConfirmationHost;
+import com.marsreboot.dialogue.DialogueGraphics;
+import com.marsreboot.dialogue.DialogueLoader;
+import com.marsreboot.dialogue.DialogueOverlay;
+import com.marsreboot.dialogue.DialoguePlayer;
+import com.marsreboot.dialogue.DialogueScript;
+import com.marsreboot.dialogue.PuzzleStory;
 import com.marsreboot.runtime.PythonRuntime;
 import com.marsreboot.runtime.RunCoordinator;
 
@@ -21,20 +28,67 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
     private final HabitatUi ui;
     private final HabitatInput input;
     private final InputMultiplexer processors;
+    private final DialoguePlayer dialogue = new DialoguePlayer(() -> SoundBank.play(SoundBank.Sfx.BLIP));
+    /** Both are null when the story is off or could not be loaded. */
+    private PuzzleStory story;
+    private DialogueOverlay dialogueOverlay;
+    private boolean dialogueShown;
 
+    /** The game's habitat, with puzzle dialogue. */
     public HabitatScreen(ScoreBackendClient scoreBackend) {
+        this(scoreBackend, true);
+    }
+
+    /** Habitat without dialogue, for checks that drive the puzzles directly. */
+    public HabitatScreen() {
+        this(new ScoreBackendClient(), false);
+    }
+
+    /** Also used by checks that need their own server. */
+    HabitatScreen(ScoreBackendClient scoreBackend, boolean withStory) {
         world = new HabitatWorld();
         viewport = new ExtendViewport(HabitatWorld.CAMERA_WIDTH, HabitatWorld.CAMERA_HEIGHT);
         followCamera = new FollowCamera();
         renderer = new HabitatRenderer();
         coordinator = new RunCoordinator(PythonRuntime.bundled());
         ui = new HabitatUi(world, coordinator, scoreBackend);
-        input = new HabitatInput(world, viewport, ui, coordinator::view, renderer);
+        ui.setResetViewAction(followCamera::resetView);
+        input = new HabitatInput(world, viewport, ui, coordinator::view, renderer, followCamera);
         processors = new InputMultiplexer(input, ui.stage());
+        if (withStory) loadStory();
     }
 
-    public HabitatScreen() {
-        this(new ScoreBackendClient());
+    private void loadStory() {
+        try {
+            DialogueScript script = DialogueLoader.parse(
+                DialogueGraphics.resolve("dialogue/puzzles.json").readString("UTF-8"));
+            dialogueOverlay = new DialogueOverlay(dialogue, ui::isExitConfirmationOpen);
+            story = new PuzzleStory(script, dialogue);
+            processors.addProcessor(0, dialogueOverlay);
+            ui.enableStory(() -> {
+                RunCoordinator.View view = coordinator.view();
+                story.replay(view.puzzle(), view.completed());
+            });
+        } catch (RuntimeException e) {
+            // The story is optional: a broken or missing asset must not block the puzzles.
+            Gdx.app.error("Dialogue", "Puzzle dialogue could not be loaded", e);
+        }
+    }
+
+    private void updateStory(float delta) {
+        if (story == null) return;
+        RunCoordinator.View view = coordinator.view();
+        story.update(delta, view.puzzle(), view.status(), world.mode() == HabitatWorld.Mode.TERMINAL);
+        if (dialogue.isActive() == dialogueShown) return;
+        dialogueShown = dialogue.isActive();
+        if (dialogueShown) {
+            input.clear();
+            ui.beginDialogue();
+        } else {
+            ui.endDialogue();
+            // The dialogue blocked mouse movement, so zoom and hover need the current position.
+            processors.mouseMoved(Gdx.input.getX(), Gdx.input.getY());
+        }
     }
 
     @Override
@@ -48,9 +102,9 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
         input.update(delta);
         coordinator.update(delta, HabitatUi.isReducedMotion());
         ui.sync();
+        updateStory(delta);
         followCamera.update(world, delta, viewport.getWorldWidth(), viewport.getWorldHeight(), HabitatUi.isReducedMotion());
-        viewport.getCamera().position.set(followCamera.camX(), followCamera.camY(), 0f);
-        viewport.getCamera().update();
+        applyCamera();
 
         ScreenUtils.clear(0.14f, 0.07f, 0.05f, 1f);
         renderer.draw(
@@ -65,6 +119,7 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
         );
         ui.positionEmoteMenu(viewport);
         ui.draw(delta);
+        if (dialogueOverlay != null) dialogueOverlay.render(delta, HabitatUi.isReducedMotion());
     }
 
     @Override
@@ -72,13 +127,23 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
         if (width <= 0 || height <= 0) return;
         viewport.update(width, height, false);
         followCamera.update(world, 0f, viewport.getWorldWidth(), viewport.getWorldHeight(), true);
-        viewport.getCamera().position.set(followCamera.camX(), followCamera.camY(), 0f);
-        viewport.getCamera().update();
+        applyCamera();
         ui.resize(width, height);
+        if (dialogueOverlay != null) dialogueOverlay.resize(width, height);
+    }
+
+    private void applyCamera() {
+        OrthographicCamera camera = (OrthographicCamera) viewport.getCamera();
+        camera.zoom = followCamera.zoom();
+        camera.position.set(followCamera.camX(), followCamera.camY(), 0f);
+        camera.update();
     }
 
     @Override
-    public void pause() { input.clear(); }
+    public void pause() {
+        input.clear();
+        if (dialogueOverlay != null) dialogueOverlay.releaseKeys();
+    }
 
     @Override
     public void hide() {
@@ -101,6 +166,7 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
     @Override
     public void dispose() {
         hide();
+        if (dialogueOverlay != null) dialogueOverlay.dispose();
         ui.dispose();
         renderer.dispose();
     }

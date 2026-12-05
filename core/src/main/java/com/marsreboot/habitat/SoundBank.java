@@ -24,7 +24,8 @@ public final class SoundBank {
         STOP("sfx_stop", 0.85f),
         EMOTE("sfx_emote", 0.88f),
         SUCCESS("sfx_success", 1.00f),
-        FAIL("sfx_fail", 0.92f);
+        FAIL("sfx_fail", 0.92f),
+        BLIP("cutscene/sfx_blip", 0.25f);
 
         final String file;
         final float volume;

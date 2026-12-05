@@ -363,6 +363,7 @@ Saat ide disepakati, perbarui bagian yang terdampak dan tambahkan satu baris di 
 
 | 13 November 2026 | Dipilih | Pengguna meminta konteks, dokumentasi dan skill disatukan ke repository libGDX supaya tim mendapat konteks yang sama setelah clone. | Root MarsReboot menjadi sumber utama; folder dokumentasi lama cadangan. TEAM_GUIDE/TEAM_PROMPTS memberi urutan kerja dan prompt empat peran; tidak mengotorisasi commit/push/backend otomatis. |
 | 13 November 2026 | Dipilih / diimplementasikan / teruji terbatas | Pengguna meminta integrasi terminal sampai Python nyata dan memilih Python dibundel bersama game. | Eksperimen p1-a memakai CPython 3.15.2 Windows x64, domain Java otoritatif, Run/Stop/Reset/replay serta ZIP uji. Bukan persetujuan aslab, backend atau komputer kedua; kontrak dan bukti pada PYTHON_RUNTIME/VERIFICATION. |
+| 30 November 2026 | Dipilih (peta/posisi); Diimplementasikan & teruji otomatis (usulan rincian menunggu review tim) | Pengguna menyetujui puzzle tambahan berpeta akar 7×5 (`B1 — Akar Kebun`) ditempatkan setelah P6 dan sebelum P7 (terbuka sementara setelah P5 sampai P6 ada) tanpa mengubah nomor P6–P9 dan target 9 puzzle, serta perbaikan bug non-blocking backend, Peta Misi scrollable, sinar panen 4 kolom, dan pesan batas API/air. | `PuzzleDefinition.B1` + `code()` ("P1".."P5", "B1"), multi-row root renderer/hit-test, worker daemon backend, dan `slowServerDesktopTest` masuk `verifyDesktopDemo`. Catatan desain: solusi acuan P4 juga lulus P5 (tidak diubah tanpa keputusan tim). |
 
 ## 12. AI Development Strategy & Workflow
 

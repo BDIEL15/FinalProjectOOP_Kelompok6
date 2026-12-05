@@ -14,6 +14,7 @@ public final class RuntimeTest {
     public static void main(String[] args) throws Exception {
         protocolRejectsBadFrames();
         replayCommitsOnlyAtEnd();
+        replayHighlightsActionAndSensorLines();
         cancelledWorkerCannotPublish();
         unreapedProcessBlocksNextRun();
         System.out.println("PASS: " + assertions + " controller/protocol assertions.");
@@ -64,6 +65,37 @@ public final class RuntimeTest {
             coordinator.update(0.35f,false); var last=coordinator.view().snapshot(); coordinator.stop();
             coordinator.update(1,false);
             check(coordinator.view().status()==Status.STOPPED && coordinator.view().snapshot().equals(last),"stop freezes visible replay");
+        }
+    }
+    private static void replayHighlightsActionAndSensorLines() throws Exception {
+        var robot = new RobotSimulation(RobotSimulation.Fixture.puzzleOne());
+        List<ReplayStep> steps = new ArrayList<>();
+        List<RobotSimulation.Snapshot> actions = new ArrayList<>();
+        robot.canHarvest(); steps.add(new ReplayStep(robot.snapshot(),1,false));
+        robot.harvest(); actions.add(robot.snapshot()); steps.add(new ReplayStep(robot.snapshot(),2,true));
+        robot.move("east"); actions.add(robot.snapshot()); steps.add(new ReplayStep(robot.snapshot(),3,true));
+        robot.harvest(); actions.add(robot.snapshot()); steps.add(new ReplayStep(robot.snapshot(),4,true));
+        var result = new Execution(Status.SUCCESS,robot.finish(),actions,"","done",true,List.of(),steps);
+        try (var coordinator = new RunCoordinator((s,id,c,r) -> { r.run(); return result; })) {
+            check(coordinator.view().activeLine()==0,"no line before Run");
+            coordinator.run("x");
+            await(() -> { coordinator.update(0,false); return coordinator.view().status()==Status.REPLAYING; });
+            check(coordinator.view().activeLine()==0,"no line before the first replay step");
+            coordinator.update(0.15f,false);
+            check(coordinator.view().activeLine()==1 && coordinator.view().snapshot().actionCount()==0,"sensor line uses the short delay");
+            coordinator.update(0.15f,false);
+            check(coordinator.view().activeLine()==1,"action keeps its longer delay");
+            coordinator.update(0.21f,false);
+            check(coordinator.view().activeLine()==2 && coordinator.view().snapshot().harvestCount()==1,"line and action snapshot change together");
+            coordinator.stop();
+            check(coordinator.view().activeLine()==0,"Stop clears the line");
+            await(() -> coordinator.view().canRun());
+            coordinator.run("x");
+            await(() -> { coordinator.update(0,false); return coordinator.view().status()==Status.REPLAYING; });
+            coordinator.update(0.5f,false); coordinator.update(0.36f,false); coordinator.update(0.36f,false);
+            check(coordinator.view().status()==Status.SUCCESS && coordinator.view().activeLine()==4,"last line stays available to the UI");
+            coordinator.reset();
+            check(coordinator.view().activeLine()==0,"Reset clears the line");
         }
     }
     private static void cancelledWorkerCannotPublish() throws Exception {

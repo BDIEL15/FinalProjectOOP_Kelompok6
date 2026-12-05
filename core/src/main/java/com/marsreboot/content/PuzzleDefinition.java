@@ -71,5 +71,5 @@ public class PuzzleDefinition {
 
     public ScenarioGoal getGoal() {
         return goal;
-    }
+    } //testing
 }

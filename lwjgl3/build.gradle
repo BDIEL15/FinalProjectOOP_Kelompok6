@@ -294,3 +294,52 @@ tasks.register('puzzleDesktopTest', JavaExec) {
   systemProperty 'mars.pythonDir', pythonDirectory.get().asFile.absolutePath
   jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
 }
+
+// Intro cutscene in a real window: screenshots, controls and the Home -> intro -> Habitat flow.
+['960x600', '1280x720'].each { size ->
+  tasks.register("cutsceneDesktopTest${size}", JavaExec) {
+    group = 'verification'
+    dependsOn testClasses, tasks.named('preparePython')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.marsreboot.CutsceneDesktopCheck'
+    workingDir = rootProject.file('assets')
+    args size.split('x')
+    systemProperty 'mars.reportDir', layout.buildDirectory.dir('reports/cutscene').get().asFile.absolutePath
+    systemProperty 'mars.pythonDir', pythonDirectory.get().asFile.absolutePath
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
+  }
+}
+tasks.register('cutsceneDesktopTest') {
+  group = 'verification'
+  dependsOn 'cutsceneDesktopTest960x600', 'cutsceneDesktopTest1280x720'
+}
+
+// Puzzle dialogue over the habitat in a real window, with a real Python run of P1.
+['960x600', '1280x720'].each { size ->
+  tasks.register("dialogueDesktopTest${size}", JavaExec) {
+    group = 'verification'
+    dependsOn testClasses, tasks.named('preparePython')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.marsreboot.habitat.DialogueDesktopCheck'
+    workingDir = rootProject.file('assets')
+    args size.split('x')
+    systemProperty 'mars.reportDir', layout.buildDirectory.dir('reports/dialogue').get().asFile.absolutePath
+    systemProperty 'mars.pythonDir', pythonDirectory.get().asFile.absolutePath
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
+  }
+}
+tasks.register('dialogueDesktopTest') {
+  group = 'verification'
+  dependsOn 'dialogueDesktopTest960x600', 'dialogueDesktopTest1280x720'
+}
+
+// Scores go to a fake slow server on this computer, never to the real backend.
+tasks.register('slowServerDesktopTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses, tasks.named('preparePython')
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.habitat.SlowServerDesktopCheck'
+  workingDir = rootProject.file('assets')
+  systemProperty 'mars.pythonDir', pythonDirectory.get().asFile.absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
+}

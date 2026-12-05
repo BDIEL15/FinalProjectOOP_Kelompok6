@@ -30,10 +30,11 @@ public class ScoreBackendClient {
     private final HttpClient httpClient;
     private final JsonReader jsonReader = new JsonReader();
     private final Json json = new Json();
+    private final Object requestLock = new Object();
 
     private String csrfHeader;
     private String csrfToken;
-    private String username;
+    private volatile String username;
 
     public ScoreBackendClient() {
         this(resolveServerUrl());
@@ -138,22 +139,26 @@ public class ScoreBackendClient {
 
     /** Membuat akun baru. Setelah daftar, pemain masih perlu menekan tombol Masuk. */
     public void register(String newUsername, String password) throws IOException, InterruptedException {
-        getCsrfToken();
+        synchronized (requestLock) {
+            getCsrfToken();
 
-        AccountRequest account = new AccountRequest(newUsername, password);
-        send("POST", "/api/auth/register", toJson(account));
+            AccountRequest account = new AccountRequest(newUsername, password);
+            send("POST", "/api/auth/register", toJson(account));
+        }
     }
 
     /** Login dan simpan cookie sesi agar permintaan skor dikenali sebagai akun ini. */
     public void login(String accountUsername, String password) throws IOException, InterruptedException {
-        getCsrfToken();
+        synchronized (requestLock) {
+            getCsrfToken();
 
-        AccountRequest account = new AccountRequest(accountUsername, password);
-        send("POST", "/api/auth/login", toJson(account));
-        username = accountUsername;
+            AccountRequest account = new AccountRequest(accountUsername, password);
+            send("POST", "/api/auth/login", toJson(account));
+            username = accountUsername;
 
-        // Server mengganti token CSRF setelah login, jadi game mengambil token baru.
-        getCsrfToken();
+            // Server mengganti token CSRF setelah login, jadi game mengambil token baru.
+            getCsrfToken();
+        }
     }
 
     /** Mengirim hasil satu puzzle yang berhasil diselesaikan (default P1). */
@@ -161,17 +166,19 @@ public class ScoreBackendClient {
         submitScore(submissionId, PuzzleDefinition.ONE, actionCount, 0);
     }
 
-    /** Mengirim hasil puzzle P1–P5 (termasuk total aksi & air untuk puzzle multi-skenario). */
+    /** Mengirim hasil puzzle (termasuk total aksi & air untuk puzzle multi-skenario). */
     public void submitScore(String submissionId, PuzzleDefinition puzzle, int actionCount, int waterUsed)
             throws IOException, InterruptedException {
-        ScoreRequestBody score = new ScoreRequestBody(
-                submissionId,
-                puzzleId(puzzle),
-                fixtureVersion(puzzle),
-                actionCount,
-                waterUsed
-        );
-        send("POST", "/api/scores", toJson(score));
+        synchronized (requestLock) {
+            ScoreRequestBody score = new ScoreRequestBody(
+                    submissionId,
+                    puzzleId(puzzle),
+                    fixtureVersion(puzzle),
+                    actionCount,
+                    waterUsed
+            );
+            send("POST", "/api/scores", toJson(score));
+        }
     }
 
     /** Mengambil skor terbaik akun untuk puzzle P1. */
@@ -181,16 +188,18 @@ public class ScoreBackendClient {
 
     /** Mengambil skor terbaik akun untuk puzzle yang dipilih. */
     public Integer getBestScore(PuzzleDefinition puzzle) throws IOException, InterruptedException {
-        String path = "/api/scores/me/best?puzzleId=" + puzzleId(puzzle)
-                + "&rulesVersion=v1&fixtureVersion=" + fixtureVersion(puzzle);
-        String response = send("GET", path, null);
-        JsonValue scores = jsonReader.parse(response);
+        synchronized (requestLock) {
+            String path = "/api/scores/me/best?puzzleId=" + puzzleId(puzzle)
+                    + "&rulesVersion=v1&fixtureVersion=" + fixtureVersion(puzzle);
+            String response = send("GET", path, null);
+            JsonValue scores = jsonReader.parse(response);
 
-        if (scores.size == 0) {
-            return null;
+            if (scores.size == 0) {
+                return null;
+            }
+
+            return scores.get(0).getInt("score");
         }
-
-        return scores.get(0).getInt("score");
     }
 
     /** Mengambil daftar 10 pemain terbaik untuk puzzle P1. */
@@ -200,22 +209,24 @@ public class ScoreBackendClient {
 
     /** Mengambil daftar 10 pemain terbaik untuk puzzle yang dipilih. */
     public List<String> getLeaderboard(PuzzleDefinition puzzle) throws IOException, InterruptedException {
-        String path = "/api/scores/leaderboard?puzzleId=" + puzzleId(puzzle)
-                + "&rulesVersion=v1&fixtureVersion=" + fixtureVersion(puzzle);
-        JsonValue entries = jsonReader.parse(send("GET", path, null));
-        List<String> rows = new ArrayList<>();
+        synchronized (requestLock) {
+            String path = "/api/scores/leaderboard?puzzleId=" + puzzleId(puzzle)
+                    + "&rulesVersion=v1&fixtureVersion=" + fixtureVersion(puzzle);
+            JsonValue entries = jsonReader.parse(send("GET", path, null));
+            List<String> rows = new ArrayList<>();
 
-        for (JsonValue entry : entries) {
-            rows.add(entry.getInt("rank") + ".  "
-                    + entry.getString("username") + "  —  "
-                    + entry.getInt("score") + " aksi");
+            for (JsonValue entry : entries) {
+                rows.add(entry.getInt("rank") + ".  "
+                        + entry.getString("username") + "  —  "
+                        + entry.getInt("score") + " aksi");
+            }
+
+            return rows;
         }
-
-        return rows;
     }
 
     public static String puzzleId(PuzzleDefinition puzzle) {
-        return "P" + puzzle.number();
+        return puzzle.code();
     }
 
     public static String fixtureVersion(PuzzleDefinition puzzle) {
@@ -231,11 +242,13 @@ public class ScoreBackendClient {
 
     /** Mengakhiri sesi akun yang sedang dipakai game. */
     public void logout() throws IOException, InterruptedException {
-        getCsrfToken();
-        send("POST", "/api/auth/logout", "{}");
-        username = null;
-        csrfHeader = null;
-        csrfToken = null;
+        synchronized (requestLock) {
+            getCsrfToken();
+            send("POST", "/api/auth/logout", "{}");
+            username = null;
+            csrfHeader = null;
+            csrfToken = null;
+        }
     }
 
     private void getCsrfToken() throws IOException, InterruptedException {

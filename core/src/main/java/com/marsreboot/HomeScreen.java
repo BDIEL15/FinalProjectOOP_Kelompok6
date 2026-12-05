@@ -36,6 +36,9 @@ import com.marsreboot.habitat.ScoreBackendClient;
 import com.marsreboot.runtime.PuzzleDefinition;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Halaman awal bergaya retro 8-bit Star Wars Mars untuk masuk, setelan, dan mulai misi. */
 public final class HomeScreen extends ScreenAdapter implements ExitConfirmationHost {
@@ -79,11 +82,22 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
     private final TextButton registerButton;
     private final TextButton logoutButton;
     private final TextButton startButton;
+    private final TextButton replayIntroButton;
     private final TextButton motionButton;
     private final TextButton contrastButton;
     private final TextButton previewButton;
     private final TextButton exitButton;
+    private TextButton refreshBoardButton;
     private final ExitConfirmationDialog exitDialog;
+    private final ExecutorService backendWorker = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "mars-home-backend");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ConcurrentLinkedQueue<Runnable> pendingUiUpdates = new ConcurrentLinkedQueue<>();
+    private volatile boolean disposed;
+    private boolean accountBusy;
+    private long boardRequestSeq;
     private float animTime;
 
     public HomeScreen(MarsRebootGame game, ScoreBackendClient scoreBackend) {
@@ -118,6 +132,7 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         registerButton = button("Daftar", ButtonVariant.SLATE);
         logoutButton = button("Keluar akun", ButtonVariant.SLATE);
         startButton = button(">> MULAI MISI <<", ButtonVariant.REBEL);
+        replayIntroButton = button("Putar ulang cerita", ButtonVariant.SLATE);
         motionButton = button("", ButtonVariant.SLATE);
         contrastButton = button("", ButtonVariant.SLATE);
         previewButton = button("", ButtonVariant.SLATE);
@@ -228,7 +243,10 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         accountButtons.add(loginButton).growX().height(36f).padRight(8f);
         accountButtons.add(registerButton).growX().height(36f);
         card.add(accountButtons).growX().row();
-        card.add(logoutButton).growX().height(30f).padTop(6f).row();
+        Table secondaryButtons = new Table();
+        secondaryButtons.add(logoutButton).growX().uniformX().height(30f).padRight(8f);
+        secondaryButtons.add(replayIntroButton).growX().uniformX().height(30f);
+        card.add(secondaryButtons).growX().padTop(6f).row();
 
         card.add(statusLabel).growX().minWidth(0).left().padTop(8f).padBottom(8f).row();
         card.add(startButton).growX().height(44f).padBottom(6f).row();
@@ -239,6 +257,7 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         registerButton.addListener(onClick(this::register));
         logoutButton.addListener(onClick(this::logout));
         startButton.addListener(onClick(game::startMission));
+        replayIntroButton.addListener(onClick(game::replayIntro));
         motionButton.addListener(onClick(() -> {
             HabitatUi.setReducedMotion(!HabitatUi.isReducedMotion());
             refreshSettingButtons();
@@ -258,17 +277,17 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         Table card = card(REBEL_ORANGE);
         Table titleRow = new Table();
         titleRow.add(boardTitleLabel).growX().left();
-        TextButton refreshButton = button("Muat Skor", ButtonVariant.CYAN);
-        refreshButton.addListener(onClick(this::loadLeaderboard));
-        titleRow.add(refreshButton).width(112f).height(30f).right();
+        refreshBoardButton = button("Muat Skor", ButtonVariant.CYAN);
+        refreshBoardButton.addListener(onClick(this::loadLeaderboard));
+        titleRow.add(refreshBoardButton).width(112f).height(30f).right();
         card.add(titleRow).growX().row();
 
         Table puzzleTabs = new Table();
         for (PuzzleDefinition puzzle : PuzzleDefinition.values()) {
-            TextButton tab = button("P" + puzzle.number(), ButtonVariant.SLATE);
+            TextButton tab = button(puzzle.code(), ButtonVariant.SLATE);
             tab.addListener(onClick(() -> {
                 selectedBoardPuzzle = puzzle;
-                boardTitleLabel.setText("[ PAPAN SKOR P" + puzzle.number() + " ]");
+                boardTitleLabel.setText("[ PAPAN SKOR " + puzzle.code() + " ]");
                 loadLeaderboard();
             }));
             puzzleTabs.add(tab).growX().height(28f).padRight(4f);
@@ -289,7 +308,22 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         return card;
     }
 
+    private void postUi(Runnable action) {
+        if (!disposed) {
+            pendingUiUpdates.add(action);
+        }
+    }
+
+    private void drainUiUpdates() {
+        while (!disposed) {
+            Runnable task = pendingUiUpdates.poll();
+            if (task == null) break;
+            task.run();
+        }
+    }
+
     private void login() {
+        if (accountBusy || disposed) return;
         String username = usernameField.getText().trim();
         String password = passwordField.getText();
 
@@ -298,17 +332,31 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
             return;
         }
 
-        try {
-            scoreBackend.login(username, password);
-            passwordField.setText("");
-            statusLabel.setText("Berhasil masuk sebagai " + scoreBackend.getUsername() + ".");
-            refreshAccountButtons();
-        } catch (Exception error) {
-            statusLabel.setText("Gagal masuk: " + ScoreBackendClient.errorMessage(error));
-        }
+        accountBusy = true;
+        refreshAccountButtons();
+        statusLabel.setText("Menghubungi server untuk masuk...");
+        backendWorker.execute(() -> {
+            try {
+                scoreBackend.login(username, password);
+                String signedIn = scoreBackend.getUsername();
+                postUi(() -> {
+                    accountBusy = false;
+                    passwordField.setText("");
+                    statusLabel.setText("Berhasil masuk sebagai " + signedIn + ".");
+                    refreshAccountButtons();
+                });
+            } catch (Exception error) {
+                postUi(() -> {
+                    accountBusy = false;
+                    statusLabel.setText("Gagal masuk: " + ScoreBackendClient.errorMessage(error));
+                    refreshAccountButtons();
+                });
+            }
+        });
     }
 
     private void register() {
+        if (accountBusy || disposed) return;
         String username = usernameField.getText().trim();
         String password = passwordField.getText();
 
@@ -317,57 +365,100 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
             return;
         }
 
-        try {
-            scoreBackend.register(username, password);
-            statusLabel.setText("Akun berhasil dibuat. Sekarang tekan Masuk.");
-        } catch (Exception error) {
-            statusLabel.setText("Gagal daftar: " + ScoreBackendClient.errorMessage(error));
-        }
+        accountBusy = true;
+        refreshAccountButtons();
+        statusLabel.setText("Mendaftarkan akun...");
+        backendWorker.execute(() -> {
+            try {
+                scoreBackend.register(username, password);
+                postUi(() -> {
+                    accountBusy = false;
+                    statusLabel.setText("Akun berhasil dibuat. Sekarang tekan Masuk.");
+                    refreshAccountButtons();
+                });
+            } catch (Exception error) {
+                postUi(() -> {
+                    accountBusy = false;
+                    statusLabel.setText("Gagal daftar: " + ScoreBackendClient.errorMessage(error));
+                    refreshAccountButtons();
+                });
+            }
+        });
     }
 
     private void logout() {
-        try {
-            scoreBackend.logout();
-            statusLabel.setText("Kamu sudah keluar dari akun.");
-            refreshAccountButtons();
-        } catch (Exception error) {
-            statusLabel.setText("Gagal keluar: " + ScoreBackendClient.errorMessage(error));
-        }
+        if (accountBusy || disposed) return;
+        accountBusy = true;
+        refreshAccountButtons();
+        statusLabel.setText("Keluar dari akun...");
+        backendWorker.execute(() -> {
+            try {
+                scoreBackend.logout();
+                postUi(() -> {
+                    accountBusy = false;
+                    statusLabel.setText("Kamu sudah keluar dari akun.");
+                    refreshAccountButtons();
+                });
+            } catch (Exception error) {
+                postUi(() -> {
+                    accountBusy = false;
+                    statusLabel.setText("Gagal keluar: " + ScoreBackendClient.errorMessage(error));
+                    refreshAccountButtons();
+                });
+            }
+        });
     }
 
     private void loadLeaderboard() {
-        String puzzleTag = "P" + selectedBoardPuzzle.number();
-        try {
-            List<String> rows = scoreBackend.getLeaderboard(selectedBoardPuzzle);
-            leaderboardRows.clearChildren();
+        if (disposed) return;
+        PuzzleDefinition requestedPuzzle = selectedBoardPuzzle;
+        String puzzleTag = ScoreBackendClient.puzzleId(requestedPuzzle);
+        long requestSeq = ++boardRequestSeq;
+        if (refreshBoardButton != null) refreshBoardButton.setDisabled(true);
+        boardStatusLabel.setText("Memuat papan skor " + puzzleTag + "...");
+        leaderboardRows.clearChildren();
+        leaderboardRows.add(boardStatusLabel).growX().minWidth(0).left().pad(8f);
+        backendWorker.execute(() -> {
+            try {
+                List<String> rows = scoreBackend.getLeaderboard(requestedPuzzle);
+                postUi(() -> {
+                    if (requestSeq != boardRequestSeq || selectedBoardPuzzle != requestedPuzzle) return;
+                    if (refreshBoardButton != null) refreshBoardButton.setDisabled(false);
+                    leaderboardRows.clearChildren();
 
-            if (rows.isEmpty()) {
-                leaderboardRows.add(label("Belum ada skor " + puzzleTag + " tersimpan.", MUTED, bodyFont))
-                        .growX().left().pad(8f);
-                return;
-            }
+                    if (rows.isEmpty()) {
+                        leaderboardRows.add(label("Belum ada skor " + puzzleTag + " tersimpan.", MUTED, bodyFont))
+                                .growX().left().pad(8f);
+                        return;
+                    }
 
-            int idx = 0;
-            for (String row : rows) {
-                Color rowCol = idx == 0 ? REBEL_GOLD : (idx < 3 ? CYAN : WHITE);
-                Label scoreRow = label(row, rowCol, idx == 0 ? boldFont : bodyFont);
-                leaderboardRows.add(scoreRow).growX().left().pad(6f, 8f, 6f, 8f).row();
-                idx++;
+                    int idx = 0;
+                    for (String row : rows) {
+                        Color rowCol = idx == 0 ? REBEL_GOLD : (idx < 3 ? CYAN : WHITE);
+                        Label scoreRow = label(row, rowCol, idx == 0 ? boldFont : bodyFont);
+                        leaderboardRows.add(scoreRow).growX().left().pad(6f, 8f, 6f, 8f).row();
+                        idx++;
+                    }
+                });
+            } catch (Exception error) {
+                postUi(() -> {
+                    if (requestSeq != boardRequestSeq || selectedBoardPuzzle != requestedPuzzle) return;
+                    if (refreshBoardButton != null) refreshBoardButton.setDisabled(false);
+                    boardStatusLabel.setText("Papan skor " + puzzleTag + " belum bisa dimuat: " + ScoreBackendClient.errorMessage(error));
+                    leaderboardRows.clearChildren();
+                    leaderboardRows.add(boardStatusLabel).growX().minWidth(0).left().pad(8f);
+                });
             }
-        } catch (Exception error) {
-            boardStatusLabel.setText("Papan skor " + puzzleTag + " belum bisa dimuat: " + ScoreBackendClient.errorMessage(error));
-            leaderboardRows.clearChildren();
-            leaderboardRows.add(boardStatusLabel).growX().minWidth(0).left().pad(8f);
-        }
+        });
     }
 
     private void refreshAccountButtons() {
         boolean loggedIn = scoreBackend.isLoggedIn();
-        loginButton.setDisabled(loggedIn);
-        registerButton.setDisabled(loggedIn);
-        logoutButton.setDisabled(!loggedIn);
-        usernameField.setDisabled(loggedIn);
-        passwordField.setDisabled(loggedIn);
+        loginButton.setDisabled(loggedIn || accountBusy);
+        registerButton.setDisabled(loggedIn || accountBusy);
+        logoutButton.setDisabled(!loggedIn || accountBusy);
+        usernameField.setDisabled(loggedIn || accountBusy);
+        passwordField.setDisabled(loggedIn || accountBusy);
         startButton.setText(loggedIn ? ">> MULAI MISI (" + scoreBackend.getUsername() + ") <<" : ">> MULAI MISI <<");
     }
 
@@ -556,6 +647,7 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
 
     @Override
     public void render(float delta) {
+        drainUiUpdates();
         float dt = Math.min(Math.max(delta, 0f), 0.1f);
         if (!HabitatUi.isReducedMotion()) {
             animTime += dt;
@@ -624,6 +716,9 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
 
     @Override
     public void dispose() {
+        disposed = true;
+        pendingUiUpdates.clear();
+        backendWorker.shutdownNow();
         hide();
         stage.dispose();
         skin.dispose();
