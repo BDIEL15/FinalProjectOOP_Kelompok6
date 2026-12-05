@@ -1,6 +1,8 @@
 package com.marsreboot.content;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class PuzzleCatalog {
 
@@ -103,8 +105,6 @@ public final class PuzzleCatalog {
                 )
             );
 
-<<<<<<< Updated upstream
-=======
             case "puzzle-6" -> IRRIGATION_FACTORY.createPuzzle(
                 new IrrigationPuzzleConfig(
                     puzzleId,
@@ -116,8 +116,8 @@ public final class PuzzleCatalog {
                     14,
                     1024,
                     List.of(
-                        List.of(1, 3), // p6-a: (1,0) dan (0,1)
-                        List.of(0, 5)  // p6-b: (0,0) dan (2,1)
+                        List.of(1, 3),
+                        List.of(0, 5)
                     )
                 )
             );
@@ -206,30 +206,19 @@ public final class PuzzleCatalog {
                 )
             );
 
->>>>>>> Stashed changes
             default -> throw new IllegalArgumentException(
                 "Unknown puzzle: " + puzzleId
             );
         };
     }
-<<<<<<< Updated upstream
-=======
 
-    /**
-     * 7x5 root map (top row y=4, start R at (3,4)):
-     * y=4: ...R...
-     * y=3: ooooooo
-     * y=2: ...o...
-     * y=1: ...oooo
-     * y=0: ...o...
-     */
     private static Set<Integer> b1BlockedTiles() {
         Set<Integer> passable = Set.of(
-            31,                         // y=4: (3,4)
-            21, 22, 23, 24, 25, 26, 27, // y=3: (0..6,3)
-            17,                         // y=2: (3,2)
-            10, 11, 12, 13,             // y=1: (3..6,1)
-            3                           // y=0: (3,0)
+            31,
+            21, 22, 23, 24, 25, 26, 27,
+            17,
+            10, 11, 12, 13,
+            3
         );
         Set<Integer> blocked = new HashSet<>();
         for (int i = 0; i < 7 * 5; i++) {
@@ -254,7 +243,6 @@ public final class PuzzleCatalog {
         return blocked;
     }
 
-    // 3x2: jalur (0,0)->(1,0)->(2,0)->(2,1) dan cabang (1,0)->(1,1)
     private static Set<Integer> p7BlockedTiles() {
         return blockedExcept(3, 2, Set.of(
             idx(0, 0, 3), idx(1, 0, 3), idx(2, 0, 3),
@@ -262,7 +250,6 @@ public final class PuzzleCatalog {
         ));
     }
 
-    // 3x3: lorong buntu di (0,2), jalur utama (0,0)->(0,1)->(1,1)->(2,1)->(2,2) dan (2,0)
     private static Set<Integer> p8BlockedTiles() {
         return blockedExcept(3, 3, Set.of(
             idx(0, 0, 3), idx(0, 1, 3), idx(0, 2, 3),
@@ -270,12 +257,10 @@ public final class PuzzleCatalog {
         ));
     }
 
-    // 4x2: jalur (0,0)->(1,0)->(2,0)->(3,0) dan (1,0)->(1,1)->(2,1)->(3,1)
     private static Set<Integer> p9BlockedTiles() {
         return blockedExcept(4, 2, Set.of(
             idx(0, 0, 4), idx(1, 0, 4), idx(2, 0, 4), idx(3, 0, 4),
             idx(1, 1, 4), idx(2, 1, 4), idx(3, 1, 4)
         ));
     }
->>>>>>> Stashed changes
 }

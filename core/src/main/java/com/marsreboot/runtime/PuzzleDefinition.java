@@ -10,10 +10,6 @@ import java.util.*;
 
 /** Candidate content; concept-use verification is separate from world success. */
 public enum PuzzleDefinition {
-<<<<<<< Updated upstream
-    ONE(1, 2), TWO(2, 4), THREE(3, 4), FOUR(4, 4), FIVE(5, 4);
-    private final int number, columns;
-=======
     ONE(1, "P1", 2, 1),
     TWO(2, "P2", 4, 1),
     THREE(3, "P3", 4, 1),
@@ -24,21 +20,22 @@ public enum PuzzleDefinition {
     EIGHT(8, "P8", 3, 3),
     NINE(9, "P9", 4, 2),
     B1(0, "B1", 7, 5);
->>>>>>> Stashed changes
 
-    PuzzleDefinition(int number, int columns) {
+    private final int number, columns, rows;
+    private final String code;
+
+    PuzzleDefinition(int number, String code, int columns, int rows) {
         this.number = number;
+        this.code = code;
         this.columns = columns;
+        this.rows = rows;
     }
 
     public int number() { return number; }
+    public String code() { return code; }
+    public String fileName() { return code.toLowerCase(Locale.ROOT) + ".py"; }
+    public boolean isBonus() { return this == B1; }
     public int columns() { return columns; }
-<<<<<<< Updated upstream
-
-    public int targetCount() {
-        return switch (this) {
-            case THREE, FOUR, FIVE -> 2;
-=======
     public int rows() { return rows; }
 
     /** Single source of truth for unlock order. */
@@ -59,7 +56,6 @@ public enum PuzzleDefinition {
 
     public int targetCount() {
         return switch (this) {
->>>>>>> Stashed changes
             case ONE, TWO -> columns;
             case THREE, FOUR, FIVE, SIX, SEVEN, B1 -> 2;
             case EIGHT, NINE -> 1;
@@ -78,14 +74,11 @@ public enum PuzzleDefinition {
             case THREE -> 5;
             case FOUR -> 10;
             case FIVE -> 15;
-<<<<<<< Updated upstream
-=======
             case SIX -> 14;
             case SEVEN -> 8;
             case EIGHT -> 12;
             case NINE -> 10;
             case B1 -> 50;
->>>>>>> Stashed changes
         };
     }
 
@@ -121,26 +114,16 @@ public enum PuzzleDefinition {
         return contentDefinition().getScenarios().size();
     }
 
-<<<<<<< Updated upstream
-    public boolean watering() { return this == FOUR || this == FIVE; }
-=======
     public boolean watering() {
         return this == FOUR || this == FIVE || this == SIX || this == SEVEN || this == EIGHT || this == NINE || this == B1;
     }
 
->>>>>>> Stashed changes
     public boolean rejectsYoungHarvest() { return this == THREE; }
 
     public EvaluationStrategy evaluationStrategy() {
         return switch (this) {
-            case ONE, TWO-> new HarvestEvaluation();
+            case ONE, TWO -> new HarvestEvaluation();
             case THREE -> new MatureHarvestEvaluation(new HarvestEvaluation());
-<<<<<<< Updated upstream
-            case FOUR, FIVE -> new IrrigationEvaluation();
-        };
-    }
-
-=======
             case FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, B1 -> new IrrigationEvaluation();
         };
     }
@@ -183,7 +166,6 @@ public enum PuzzleDefinition {
         return api;
     }
 
->>>>>>> Stashed changes
     public String instruction() {
         if (this == FOUR) {
             return "Siram semua petak kering di dua skenario dengan kode yang sama. Air 2 unit/skenario; gunakan needs_water().";
@@ -197,8 +179,6 @@ public enum PuzzleDefinition {
             return "Siram semua petak kering di tiga skenario yang berubah-ubah dengan satu kode yang sama. Air 2 unit/skenario; gunakan for dan needs_water().";
         }
 
-<<<<<<< Updated upstream
-=======
         if (this == SIX) {
             return "Siram petak kering di kebun 3x2 (2 baris) pada dua skenario. Buat fungsi def water_row(direction) agar bisa dipakai ulang.";
         }
@@ -219,7 +199,6 @@ public enum PuzzleDefinition {
             return "Siram ujung akar kering di peta 7x5 pada dua skenario dengan satu kode. Air 2 unit dan 36 aksi/skenario; coba pakai fungsi def untuk tiap cabang.";
         }
 
->>>>>>> Stashed changes
         if (this == TWO) {
             return "Panen empat tanaman. Latihan for; penggunaan loop belum dinilai otomatis.";
         }
@@ -259,8 +238,6 @@ public enum PuzzleDefinition {
                 "Program yang menghafal satu posisi akan gagal. Generalisasikan dengan loop for dan needs_water().",
                 "Batas: " + actionLimit() + " aksi dan 2 air per skenario. Satu kode harus lulus ketiganya."
             );
-<<<<<<< Updated upstream
-=======
 
             case SIX -> List.of(
                 "Kebun sekarang memiliki 2 baris (3x2). Pola perawatan tiap baris sama, hanya arahnya yang berbeda.",
@@ -291,7 +268,6 @@ public enum PuzzleDefinition {
                 "Petak di luar jalur akar terhalang: move() ke dinding mengembalikan False dan tetap memakai 1 aksi.",
                 "Batas: " + actionLimit() + " aksi dan 2 air per skenario (b1-a, b1-b). Latihan fungsi def belum dinilai otomatis."
             );
->>>>>>> Stashed changes
         };
     }
 
@@ -331,8 +307,6 @@ public enum PuzzleDefinition {
                 case 2 -> "Gabungkan loop for untuk memeriksa keempat petak dan sensor needs_water() sebelum water().";
                 default -> "for x in range(4):\n    if needs_water():\n        # siram petak kering\n    # pindah east bila belum di petak terakhir";
             };
-<<<<<<< Updated upstream
-=======
 
             case SIX -> switch (tier) {
                 case 1 -> "Baris bawah bergerak ke timur (\"east\"), naik satu langkah (\"north\"), lalu baris atas ke barat (\"west\").";
@@ -363,7 +337,6 @@ public enum PuzzleDefinition {
                 case 2 -> "Buat fungsi def dengan parameter arah pergi, arah pulang, dan jumlah langkah agar kode cabang tidak berulang.";
                 default -> "def rawat_cabang(pergi, pulang, panjang):\n    for i in range(panjang):\n        move(pergi)\n    # cek needs_water() lalu kembali dengan arah pulang";
             };
->>>>>>> Stashed changes
         };
     }
 
@@ -375,14 +348,11 @@ public enum PuzzleDefinition {
                 case THREE -> "puzzle-3";
                 case FOUR -> "puzzle-4";
                 case FIVE -> "puzzle-5";
-<<<<<<< Updated upstream
-=======
                 case SIX -> "puzzle-6";
                 case SEVEN -> "puzzle-7";
                 case EIGHT -> "puzzle-8";
                 case NINE -> "puzzle-9";
                 case B1 -> "puzzle-b1";
->>>>>>> Stashed changes
             },
             1,
             1
@@ -464,8 +434,6 @@ public enum PuzzleDefinition {
                 + "        move(\"east\")\n";
         }
 
-<<<<<<< Updated upstream
-=======
         if (this == SIX) {
             return "# Rutinitas Perawatan: kebun 3x2 (2 baris), 2 air/skenario.\n"
                 + "# Lengkapi fungsi ini lalu panggil untuk baris bawah dan atas.\n"
@@ -520,15 +488,12 @@ public enum PuzzleDefinition {
                 + "move(\"south\")\n";
         }
 
->>>>>>> Stashed changes
         return "# Panen empat tanaman. Coba gunakan for.\nfor x in range(4):\n    harvest()\n    # Bergerak east jika masih ada petak berikutnya.\n";
     }
 
     public String reference() {
         if (this == FOUR || this == FIVE) return "for x in range(4):\n    if needs_water():\n        water()\n    if x < 3:\n        move(\"east\")";
 
-<<<<<<< Updated upstream
-=======
         if (this == SIX) {
             return "def water_row(direction):\n"
                 + "    for i in range(3):\n"
@@ -589,7 +554,6 @@ public enum PuzzleDefinition {
                 + "rawat_cabang(\"south\", \"north\", 1)";
         }
 
->>>>>>> Stashed changes
         if (this == ONE) return "harvest()\nmove(\"east\")\nharvest()";
 
         if (this == THREE) return "for x in range(4):\n    if can_harvest():\n        harvest()\n    if x < 3:\n        move(\"east\")";
