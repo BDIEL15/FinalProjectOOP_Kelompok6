@@ -1,0 +1,234 @@
+{
+  "puzzles": {
+    "ONE": {
+      "before": [
+        {"speaker": "ASTRONAUT", "mood": "curious", "text": "Kamu masih menyala! Rover, kamu bisa dengar aku?"},
+        {"speaker": "ROVER", "mood": "normal", "text": "Suara diterima. Autopilot rusak. Saya hanya mengerti perintah Python."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Makanan kita hampir habis. Di Bio-Dome masih ada {targets} tanaman matang."},
+        {"speaker": "ROVER", "mood": "normal", "text": "harvest() memanen tanaman di petak saya. move(\"east\") menggeser saya satu petak ke timur."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Berarti urutan perintahnya penting."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Benar. Batasnya {actions} aksi. Kode awal di editor belum lengkap. Lengkapi dulu, lalu tekan Run."}
+      ],
+      "after": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Berhasil! Ini panen pertama sejak badai."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Pelajaran tersimpan: perintah dijalankan dari atas ke bawah."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Masih ada tanaman lain. Buka P2, ayo lanjut!"}
+      ]
+    },
+    "TWO": {
+      "before": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Wah, ada {targets} tanaman matang dalam satu baris!"},
+        {"speaker": "ROVER", "mood": "confused", "text": "Menulis perintah yang sama berulang kali membuat sirkuit saya bosan."},
+        {"speaker": "ASTRONAUT", "mood": "curious", "text": "Memangnya rover bisa bosan?"},
+        {"speaker": "ROVER", "mood": "happy", "text": "Tidak. Itu humor. Gunakan for x in range(4): untuk mengulang perintah yang menjorok di bawahnya."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Kalau kamu bergerak lagi setelah petak terakhir?"},
+        {"speaker": "ROVER", "mood": "alert", "text": "Satu aksi terbuang. Jangan panggil move(\"east\") di petak terakhir. Batasnya {actions} aksi."}
+      ],
+      "after": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Semuanya terpanen! Dengan loop, kodenya bisa jauh lebih pendek."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Catatan: loop mengurangi kode berulang. Tingkat kebosanan: nol."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Di baris berikutnya ada tanaman yang masih muda. Kita cek di P3."}
+      ]
+    },
+    "THREE": {
+      "before": [
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Tunggu. Sebagian tanaman ini belum matang."},
+        {"speaker": "ROVER", "mood": "alert", "text": "Jangan panen tanaman muda. Mencobanya sekali saja membuat percobaan gagal."},
+        {"speaker": "ASTRONAUT", "mood": "curious", "text": "Bagaimana kamu tahu mana yang matang?"},
+        {"speaker": "ROVER", "mood": "normal", "text": "Sensor can_harvest() bernilai True hanya jika tanaman di petak saya matang. Memakainya tidak menghabiskan aksi."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Jadi pakai if can_harvest(): untuk memeriksa dulu, baru panen."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Tepat. Panen {targets} tanaman matang. Batasnya {actions} aksi."}
+      ],
+      "after": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Yang matang terpanen, dan yang muda masih bisa tumbuh."},
+        {"speaker": "ROVER", "mood": "alert", "text": "Makanan darurat aman. Peringatan baru: tanah di kebun mengering."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Berarti masalah berikutnya air. Kita ke P4."}
+      ]
+    },
+    "FOUR": {
+      "before": [
+        {"speaker": "ASTRONAUT", "mood": "tired", "text": "Pompa utama mati. Air kita tinggal sedikit."},
+        {"speaker": "ROVER", "mood": "alert", "text": "Jatahnya {water} unit per skenario. Menyiram petak lembap hanya membuang air."},
+        {"speaker": "ASTRONAUT", "mood": "curious", "text": "Petak mana yang kering?"},
+        {"speaker": "ROVER", "mood": "normal", "text": "Posisinya berbeda di {scenarios} skenario. needs_water() memeriksa petak saya tanpa biaya aksi, water() menyiramnya."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Satu kode harus berhasil di semua skenario."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Benar. Batasnya {actions} aksi per skenario. Jangan menghafal posisi. Biarkan sensor yang memutuskan."}
+      ],
+      "after": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Semua petak kering sudah tersiram, tanpa membuang air!"},
+        {"speaker": "ROVER", "mood": "happy", "text": "Efisiensi air: memuaskan. Saya hampir bangga."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Hampir? Tunggu... sensor kebun berkedip lagi. Buka P5!"}
+      ]
+    },
+    "FIVE": {
+      "before": [
+        {"speaker": "ASTRONAUT", "mood": "shocked", "text": "Kebunnya berubah! Polanya makin sulit ditebak."},
+        {"speaker": "ROVER", "mood": "confused", "text": "Saya menemukan {scenarios} kemungkinan kondisi. Satu kode harus lulus semuanya."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Kalau kodenya hanya cocok untuk satu posisi, kita gagal."},
+        {"speaker": "ROVER", "mood": "normal", "text": "Gabungkan yang sudah dipelajari: ulangi dengan for, periksa dengan needs_water(), lalu ambil keputusan dengan if."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Kita tidak menebak. Kita periksa setiap petak."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Air: {water} unit per skenario. Batas: {actions} aksi per skenario. Saya siap."}
+      ],
+      "after": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Semua kondisi berhasil! Kebun kita bisa bertahan."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Pola dikenali: program yang baik mampu menghadapi perubahan."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Perawatan kebun dan pompa utama masih menunggu. Kita belum menyerah."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Saya juga. Tentu saja, selama ada perintah Python."}
+      ]
+    },
+    "SIX": {
+      "before": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "curious",
+          "text": "Wah, kebunnya sekarang ada dua baris! Berarti jalannya makin panjang."
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "normal",
+          "text": "Benar. Daripada menulis kode yang sama bolak-balik, kita bisa bikin fungsi sendiri pakai def."
+        },
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "curious",
+          "text": "Bisa dipakai buat arah yang berbeda-beda?"
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "happy",
+          "text": "Bisa! Kasih saja parameter arah di fungsinya. Jatahnya {water} air dan batas {actions} aksi per skenario."
+        },
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "determined",
+          "text": "Sip, satu fungsi buat dua baris. Ayo kita coba!"
+        }
+      ],
+      "after": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "relieved",
+          "text": "Keren, dua barisnya langsung beres dengan satu fungsi yang sama!"
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "happy",
+          "text": "Lebih rapi dan nggak bikin capek ngetik ulang. Kebun aman untuk sementara."
+        },
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "determined",
+          "text": "Bagus. Habis ini kita lanjut cek bagian berikutnya!"
+        }
+      ]
+    },
+    "SEVEN": {
+      "before": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "curious",
+          "text": "Kebun aman! Sekarang kita cek jalur pompa di peta 3x2 yang sebagian petaknya terhalang."
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "normal",
+          "text": "Kita bisa simpan koordinat titik pemeriksaan dalam list lalu menelusurinya dengan for di {scenarios} skenario."
+        },
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "determined",
+          "text": "Jatahnya {water} air dan batas {actions} aksi per skenario. Yuk periksa jalurnya!"
+        }
+      ],
+      "after": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "relieved",
+          "text": "Titik pemeriksaan jalur pompa sudah dicek di semua skenario!"
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "happy",
+          "text": "Data jalur tercatat. Siap lanjut menyusuri lorong berikutnya."
+        }
+      ]
+    },
+    "EIGHT": {
+      "before": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "curious",
+          "text": "Lorong 3x3 ini bercabang dan ada bagian yang buntu. Jangan sampai muter-muter tanpa arah."
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "normal",
+          "text": "Gunakan set untuk mencatat posisi yang sudah dikunjungi, lalu cek kebutuhan air di titik tujuan."
+        },
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "determined",
+          "text": "Batasnya {actions} aksi dan {water} air per skenario. Ayo cari jalurnya!"
+        }
+      ],
+      "after": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "relieved",
+          "text": "Ketemu! Jalur berhasil dilewati tanpa nyasar."
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "happy",
+          "text": "Peta lorong tersimpan. Saatnya menuju pompa utama!"
+        }
+      ]
+    },
+    "NINE": {
+      "before": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "determined",
+          "text": "Ini dia: pompa utama di peta 4x2! Posisinya bisa berbeda di tiap skenario."
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "normal",
+          "text": "Susun rute yang adaptif—bisa pakai antrean/queue atau fungsi bantu—lalu aktifkan saat tiba."
+        },
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "happy",
+          "text": "Air {water} unit dan batas {actions} aksi per skenario. Yuk pulihkan pompa utama!"
+        }
+      ],
+      "after": [
+        {
+          "speaker": "ASTRONAUT",
+          "mood": "relieved",
+          "text": "Pompa utama aktif! Sistem habitat kembali mendapat aliran air."
+        },
+        {
+          "speaker": "ROVER",
+          "mood": "happy",
+          "text": "Misi 3 tuntas. Kerja sama yang mantap di permukaan Mars!"
+        }
+      ]
+    },
+    "B1": {
+      "before": [
+        {"speaker": "ASTRONAUT", "mood": "curious", "text": "Saluran di bawah kebun bercabang seperti akar. Peta ini lebih rumit."},
+        {"speaker": "ROVER", "mood": "normal", "text": "Hanya jalur akar yang bisa saya lewati. Menabrak petak terhalang mengembalikan False dan memakai 1 aksi."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Ada empat ujung cabang yang harus dicek di {scenarios} skenario."},
+        {"speaker": "ROVER", "mood": "normal", "text": "Air tetap {water} unit per skenario. Batasnya {actions} aksi. Gunakan needs_water() di ujung cabang."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Kalau pola tiap cabang sama, aku bisa membungkusnya dengan def."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Ide bagus. Satu fungsi untuk pergi, cek air, lalu pulang ke batang tengah."}
+      ],
+      "after": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Semua ujung akar kering sudah tersiram tanpa tersesat!"},
+        {"speaker": "ROVER", "mood": "happy", "text": "Catatan: memecah langkah berulang jadi fungsi membuat kode jauh lebih rapi."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Akar Bio-Dome aman. Kita siap lanjut ke sektor berikutnya."}
+      ]
+    }
+  }
+}

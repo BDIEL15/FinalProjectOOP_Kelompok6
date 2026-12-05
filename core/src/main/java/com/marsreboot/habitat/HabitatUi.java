@@ -99,8 +99,13 @@ public final class HabitatUi implements Disposable {
 
     private final HabitatWorld world;
     private final RunCoordinator coordinator;
+<<<<<<< Updated upstream
     private TextButton puzzleOneButton, puzzleTwoButton, puzzleThreeButton, puzzleFourButton, puzzleFiveButton;
     private Label p2MissionStatusLabel, p3MissionStatusLabel, p4MissionStatusLabel, p5MissionStatusLabel, puzzleHintLabel;
+=======
+    private TextButton puzzleOneButton, puzzleTwoButton, puzzleThreeButton, puzzleFourButton, puzzleFiveButton, puzzleSixButton, puzzleSevenButton, puzzleEightButton, puzzleNineButton, puzzleB1Button;
+    private Label p2MissionStatusLabel, p3MissionStatusLabel, p4MissionStatusLabel, p5MissionStatusLabel, p6MissionStatusLabel, p7MissionStatusLabel, p8MissionStatusLabel, p9MissionStatusLabel, b1MissionStatusLabel, puzzleHintLabel;
+>>>>>>> Stashed changes
     private final java.util.Map<PuzzleDefinition,String> drafts = new java.util.EnumMap<>(PuzzleDefinition.class);
     private final Stage stage = new Stage(new ExtendViewport(960f, 600f));
     private final Skin skin = new Skin(Gdx.files.internal("ui/uiskin.json"));
@@ -498,6 +503,7 @@ public final class HabitatUi implements Disposable {
 
         terminal.add(editorPanel).grow().minWidth(0).minHeight(110f).padBottom(6f).row();
 
+<<<<<<< Updated upstream
         // 2c. Compact Control Bar: Run, Stop, Reset, [Log] toggle
         Table actionBar = new Table();
         actionBar.defaults().height(32f);
@@ -506,6 +512,44 @@ public final class HabitatUi implements Disposable {
         runButton.addListener(onAction(SoundBank.Sfx.RUN, () -> {
             coordinator.run(editor.getText());
             stage.setKeyboardFocus(editor);
+=======
+        Table selector = new Table();
+        selector.defaults().height(26f).growX().uniformX().minWidth(0f).space(2f);
+        puzzleOneButton = puzzleTab(PuzzleDefinition.ONE, hudPillBtnStyle, selector);
+        puzzleTwoButton = puzzleTab(PuzzleDefinition.TWO, hudPillBtnStyle, selector);
+        puzzleThreeButton = puzzleTab(PuzzleDefinition.THREE, hudPillBtnStyle, selector);
+        puzzleFourButton = puzzleTab(PuzzleDefinition.FOUR, hudPillBtnStyle, selector);
+        puzzleFiveButton = puzzleTab(PuzzleDefinition.FIVE, hudPillBtnStyle, selector);
+        puzzleSixButton = puzzleTab(PuzzleDefinition.SIX, hudPillBtnStyle, selector);
+        puzzleSevenButton = puzzleTab(PuzzleDefinition.SEVEN, hudPillBtnStyle, selector);
+        puzzleEightButton = puzzleTab(PuzzleDefinition.EIGHT, hudPillBtnStyle, selector);
+        puzzleNineButton = puzzleTab(PuzzleDefinition.NINE, hudPillBtnStyle, selector);
+        puzzleB1Button = puzzleTab(PuzzleDefinition.B1, hudPillBtnStyle, selector);
+        missionWindow.body().add(selector).growX().minWidth(0f).padBottom(8f).row();
+
+        Table missionText = new Table();
+        missionText.top().left().padLeft(4f).padRight(10f);
+        missionText.defaults().growX().minWidth(0f).left();
+        missionTitleLabel = wrapLabel("", amberStyle);
+        goalStatusLabel = new Label("SIAP", consoleTitleStyle);
+        Table missionHeader = new Table();
+        missionHeader.add(missionTitleLabel).growX().minWidth(0f).left();
+        missionHeader.add(goalStatusLabel).right().padLeft(8f);
+        missionText.add(missionHeader).padBottom(6f).row();
+        goalSummaryLabel = wrapLabel("", mutedStyle);
+        missionText.add(goalSummaryLabel).padBottom(8f).row();
+        puzzleHintLabel = wrapLabel("", bodyStyle);
+        missionText.add(puzzleHintLabel).padBottom(8f).row();
+        missionLimitsLabel = wrapLabel("", mutedStyle);
+        missionText.add(missionLimitsLabel).padBottom(8f).row();
+        missionText.add(new Label("Fungsi", cyanStyle)).padBottom(6f).row();
+        missionApiLabel = wrapLabel("", mutedStyle);
+        missionText.add(missionApiLabel).padBottom(10f).row();
+        nextHintBtn = new TextButton("Petunjuk (1/3)", softBtnStyle);
+        nextHintBtn.setName("nextHint");
+        nextHintBtn.addListener(onAction(() -> {
+            if (helpTier < PuzzleDefinition.HINT_TIERS) helpTier++;
+>>>>>>> Stashed changes
         }));
 
         stopButton = new TextButton("Stop", stopAmberStyle);
@@ -654,7 +698,21 @@ public final class HabitatUi implements Disposable {
         p4MissionStatusLabel = wrapLabel("P4 Irigasi: selesaikan P3 untuk membuka.", mutedStyle);
         missionMapWindow.add(p4MissionStatusLabel).growX().minWidth(0).pad(4f, 10f, 8f, 10f).row();
         p5MissionStatusLabel = wrapLabel("P5 Kebun Berubah: selesaikan P4 untuk membuka.", mutedStyle);
+<<<<<<< Updated upstream
         missionMapWindow.add(p5MissionStatusLabel).growX().minWidth(0).pad(4f, 10f, 8f, 10f).row();
+=======
+        missionMapBody.add(p5MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+        p6MissionStatusLabel = wrapLabel("P6 Rutinitas Perawatan: selesaikan P5 untuk membuka.", mutedStyle);
+        missionMapBody.add(p6MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+        p7MissionStatusLabel = wrapLabel("P7 Periksa Jalur Pompa: selesaikan P6 untuk membuka.", mutedStyle);
+        missionMapBody.add(p7MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+        p8MissionStatusLabel = wrapLabel("P8 Lorong Buntu: selesaikan P7 untuk membuka.", mutedStyle);
+        missionMapBody.add(p8MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+        p9MissionStatusLabel = wrapLabel("P9 Pulihkan Pompa Utama: selesaikan P8 untuk membuka.", mutedStyle);
+        missionMapBody.add(p9MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+        b1MissionStatusLabel = wrapLabel("B1 Akar Kebun: selesaikan P9 untuk membuka.", mutedStyle);
+        missionMapBody.add(b1MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+>>>>>>> Stashed changes
 
         Table accountCard = new Table();
         accountCard.setBackground(cardNeutralBg);
@@ -713,6 +771,7 @@ public final class HabitatUi implements Disposable {
 
         Table pGrid = new Table();
         pGrid.defaults().pad(4f).growX().minWidth(0);
+<<<<<<< Updated upstream
         for (int p = 6; p <= 9; p++) {
             Table c = new Table();
             c.setBackground(cardNeutralBg);
@@ -722,6 +781,17 @@ public final class HabitatUi implements Disposable {
             if ((p - 1) % 2 == 0) pGrid.row();
         }
         missionMapWindow.add(pGrid).growX().minWidth(0).pad(0f, 6f, 8f, 6f).row();
+=======
+        missionMapBody.add(pGrid).growX().minWidth(0).pad(0f, 0f, 8f, 0f).row();
+
+        ScrollPane missionMapScroll = new ScrollPane(missionMapBody, scrollStyle);
+        missionMapScroll.setName("missionMapScroll");
+        missionMapScroll.setScrollingDisabled(true, false);
+        missionMapScroll.setFadeScrollBars(false);
+        missionMapScroll.setOverscroll(false, false);
+        missionMapWindow.add(missionMapScroll).grow().minSize(0f).pad(4f, 6f, 8f, 6f).row();
+
+>>>>>>> Stashed changes
         TextButton closeMissionBtn = new TextButton("Tutup [Esc]", primaryCyanStyle);
         closeMissionBtn.addListener(onAction(null, () -> closeAuxOverlays()));
         missionMapWindow.add(closeMissionBtn).height(32f).right().pad(0f, 10f, 8f, 10f);
@@ -1148,6 +1218,7 @@ public final class HabitatUi implements Disposable {
         int actions = snap.actionCount();
         int maxActions = view.puzzle().actionLimit();
         int targets = view.puzzle().targetCount();
+<<<<<<< Updated upstream
         terminal.getTitleLabel().setText("ROVER BIO-DOME | PUZZLE " + view.puzzle().number());
         puzzleOneButton.setDisabled(!view.canRun());
         puzzleTwoButton.setDisabled(!view.canRun() || !coordinator.isCompleted(PuzzleDefinition.ONE));
@@ -1162,6 +1233,28 @@ public final class HabitatUi implements Disposable {
         puzzleFiveButton.setDisabled(!view.canRun() || !coordinator.isCompleted(PuzzleDefinition.FOUR));
         puzzleFiveButton.setText(coordinator.isCompleted(PuzzleDefinition.FOUR) ? "P5 Kebun" : "P5 [x]");
         p5MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.FIVE) ? "P5 KEBUN BERUBAH • SELESAI (3 SKENARIO)" : coordinator.isCompleted(PuzzleDefinition.FOUR) ? "P5 KEBUN BERUBAH • TERSEDIA — kode sama, 3 skenario." : "P5 KEBUN BERUBAH • TERKUNCI — selesaikan P4.");
+=======
+        terminal.getTitleLabel().setText(view.puzzle().fileName());
+        syncPuzzleTab(puzzleOneButton, PuzzleDefinition.ONE, view, coordinator.isUnlocked(PuzzleDefinition.ONE));
+        syncPuzzleTab(puzzleTwoButton, PuzzleDefinition.TWO, view, coordinator.isUnlocked(PuzzleDefinition.TWO));
+        syncPuzzleTab(puzzleThreeButton, PuzzleDefinition.THREE, view, coordinator.isUnlocked(PuzzleDefinition.THREE));
+        syncPuzzleTab(puzzleFourButton, PuzzleDefinition.FOUR, view, coordinator.isUnlocked(PuzzleDefinition.FOUR));
+        syncPuzzleTab(puzzleFiveButton, PuzzleDefinition.FIVE, view, coordinator.isUnlocked(PuzzleDefinition.FIVE));
+        syncPuzzleTab(puzzleSixButton, PuzzleDefinition.SIX, view, coordinator.isUnlocked(PuzzleDefinition.SIX));
+        syncPuzzleTab(puzzleSevenButton, PuzzleDefinition.SEVEN, view, coordinator.isUnlocked(PuzzleDefinition.SEVEN));
+        syncPuzzleTab(puzzleEightButton, PuzzleDefinition.EIGHT, view, coordinator.isUnlocked(PuzzleDefinition.EIGHT));
+        syncPuzzleTab(puzzleNineButton, PuzzleDefinition.NINE, view, coordinator.isUnlocked(PuzzleDefinition.NINE));
+        syncPuzzleTab(puzzleB1Button, PuzzleDefinition.B1, view, coordinator.isUnlocked(PuzzleDefinition.B1));
+        p2MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.TWO) ? "P2 LOOP • SELESAI (SESI)" : coordinator.isUnlocked(PuzzleDefinition.TWO) ? "P2 LOOP • TERSEDIA — pilih P2 di jendela Misi Rover." : "P2 LOOP • TERKUNCI — selesaikan P1.");
+        p3MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.THREE) ? "P3 SENSOR • SELESAI (SESI)" : coordinator.isUnlocked(PuzzleDefinition.THREE) ? "P3 SENSOR • TERSEDIA — pilih P3 di jendela Misi Rover." : "P3 SENSOR • TERKUNCI — selesaikan P2.");
+        p4MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.FOUR) ? "P4 IRIGASI • SELESAI (2 SKENARIO)" : coordinator.isUnlocked(PuzzleDefinition.FOUR) ? "P4 IRIGASI • TERSEDIA — kode sama, dua skenario." : "P4 IRIGASI • TERKUNCI — selesaikan P3.");
+        p5MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.FIVE) ? "P5 KEBUN BERUBAH • SELESAI (3 SKENARIO)" : coordinator.isUnlocked(PuzzleDefinition.FIVE) ? "P5 KEBUN BERUBAH • TERSEDIA — kode sama, 3 skenario." : "P5 KEBUN BERUBAH • TERKUNCI — selesaikan P4.");
+        p6MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.SIX) ? "P6 RUTINITAS • SELESAI (2 SKENARIO)" : coordinator.isUnlocked(PuzzleDefinition.SIX) ? "P6 RUTINITAS • TERSEDIA — kebun 3x2, pakai fungsi def." : "P6 RUTINITAS • TERKUNCI — selesaikan P5.");
+        p7MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.SEVEN) ? "P7 JALUR POMPA • SELESAI" : coordinator.isUnlocked(PuzzleDefinition.SEVEN) ? "P7 JALUR POMPA • TERSEDIA — pakai list & loop for." : "P7 JALUR POMPA • TERKUNCI — selesaikan P6.");
+        p8MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.EIGHT) ? "P8 LORONG BUNTU • SELESAI" : coordinator.isUnlocked(PuzzleDefinition.EIGHT) ? "P8 LORONG BUNTU • TERSEDIA — pakai set & navigasi 3x2." : "P8 LORONG BUNTU • TERKUNCI — selesaikan P7.");
+        p9MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.NINE) ? "P9 POMPA UTAMA • SELESAI" : coordinator.isUnlocked(PuzzleDefinition.NINE) ? "P9 POMPA UTAMA • TERSEDIA — rute ke (3, 1) & aktifkan." : "P9 POMPA UTAMA • TERKUNCI — selesaikan P8.");
+        b1MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.B1) ? "B1 AKAR KEBUN • SELESAI (2 SKENARIO)" : coordinator.isUnlocked(PuzzleDefinition.B1) ? "B1 AKAR KEBUN • TERSEDIA — peta akar 7x5, dua skenario." : "B1 AKAR KEBUN • TERKUNCI — selesaikan " + PuzzleDefinition.B1.prerequisite().code() + ".");
+>>>>>>> Stashed changes
         if (helpPuzzle != view.puzzle()) {
             helpPuzzle = view.puzzle();
             helpTier = 0;
