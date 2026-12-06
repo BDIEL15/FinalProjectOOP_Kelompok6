@@ -120,6 +120,7 @@ public final class HabitatUi implements Disposable {
 
     private final HabitatWorld world;
     private final RunCoordinator coordinator;
+    private final LocalProgressStore progressStore;
     private TextButton puzzleOneButton, puzzleTwoButton, puzzleThreeButton, puzzleFourButton, puzzleFiveButton, puzzleB1Button;
     private Label p2MissionStatusLabel, p3MissionStatusLabel, p4MissionStatusLabel, p5MissionStatusLabel, b1MissionStatusLabel, puzzleHintLabel;
     private final java.util.Map<PuzzleDefinition,String> drafts = new java.util.EnumMap<>(PuzzleDefinition.class);
@@ -242,6 +243,7 @@ public final class HabitatUi implements Disposable {
     private AuxOverlay activeOverlay = AuxOverlay.NONE;
     private RunCoordinator.View shownPuzzle;
     private long scoreAttemptedGeneration = -1;
+    private long progressSavedGeneration = -1;
     private long scoreSavedGeneration = -1;
     private long scoreSubmissionGeneration = -1;
     private String scoreSubmissionId;
@@ -253,13 +255,19 @@ public final class HabitatUi implements Disposable {
     private float lineHoldTime;
 
     public HabitatUi(HabitatWorld world, RunCoordinator coordinator) {
-        this(world, coordinator, new ScoreBackendClient());
+        this(world, coordinator, new ScoreBackendClient(), LocalProgressStore.disabled());
     }
 
     public HabitatUi(HabitatWorld world, RunCoordinator coordinator, ScoreBackendClient scoreBackend) {
+        this(world, coordinator, scoreBackend, LocalProgressStore.disabled());
+    }
+
+    public HabitatUi(HabitatWorld world, RunCoordinator coordinator, ScoreBackendClient scoreBackend,
+                     LocalProgressStore progressStore) {
         this.world = world;
         this.coordinator = coordinator;
         this.scoreBackend = scoreBackend;
+        this.progressStore = progressStore == null ? LocalProgressStore.disabled() : progressStore;
         loadSettings();
 
         // Clear ~18 UI-unit body typography + 15 UI-unit top/bottom pills
@@ -848,10 +856,12 @@ public final class HabitatUi implements Disposable {
         });
 
         refreshSettingsLabels();
+        loadSavedProgress();
         syncPuzzle();
         if (scoreBackend.isLoggedIn()) {
             backendStatusLabel.setText("Login sebagai " + scoreBackend.getUsername() + ".");
             refreshBackendBestScore();
+            syncOnlineProgress();
         }
     }
 
@@ -941,6 +951,7 @@ public final class HabitatUi implements Disposable {
 
     private void runCode() {
         runSource = editor.getText();
+        saveCurrentDraft();
         outputPending = true;
         coordinator.run(runSource);
         focusEditor();
@@ -1120,6 +1131,7 @@ public final class HabitatUi implements Disposable {
         String draft = editor.getText();
         if (!coordinator.selectPuzzle(selected)) return;
         drafts.put(previous, draft);
+        progressStore.saveDraft(progressUser(), previous, draft);
         editor.setText(drafts.getOrDefault(selected, selected.starter()));
         editor.setCursorPosition(editor.getText().length());
         stage.setKeyboardFocus(editor);
@@ -1187,7 +1199,9 @@ public final class HabitatUi implements Disposable {
                     backendAccountBusy = false;
                     backendPasswordField.setText("");
                     backendStatusLabel.setText("Login sebagai " + signedIn + ".");
+                    loadSavedProgress();
                     refreshBackendBestScore();
+                    syncOnlineProgress();
                 });
             } catch (Exception error) {
                 postUi(() -> {
@@ -1400,6 +1414,11 @@ public final class HabitatUi implements Disposable {
 
         String currentPuzzleTag = view.puzzle().code();
         if (st == Status.SUCCESS) {
+            if (progressSavedGeneration != view.generation()) {
+                progressSavedGeneration = view.generation();
+                saveCurrentDraft();
+                progressStore.saveCompleted(progressUser(), coordinator.completedPuzzles());
+            }
             if (!scoreBackend.isLoggedIn()) {
                 backendStatusLabel.setText("Puzzle " + currentPuzzleTag + " sukses. Masuk untuk menyimpan skornya.");
             } else if (scoreAttemptedGeneration != view.generation()) {
@@ -1914,8 +1933,51 @@ public final class HabitatUi implements Disposable {
         return v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
+    private String progressUser() {
+        return scoreBackend.getUsername();
+    }
+
+    private void loadSavedProgress() {
+        String user = progressUser();
+        coordinator.restoreCompleted(progressStore.loadCompleted(user));
+        drafts.putAll(progressStore.loadDrafts(user));
+        PuzzleDefinition current = coordinator.view().puzzle();
+        if (drafts.containsKey(current)) {
+            editor.setText(drafts.get(current));
+        }
+    }
+
+    private void saveCurrentDraft() {
+        PuzzleDefinition current = coordinator.view().puzzle();
+        String code = editor.getText();
+        drafts.put(current, code);
+        progressStore.saveDraft(progressUser(), current, code);
+    }
+
+    /** Menyelaraskan puzzle yang sudah selesai dari server online (GET /api/scores/me) di background. */
+    private void syncOnlineProgress() {
+        if (disposed || !progressStore.isEnabled() || !scoreBackend.isLoggedIn()) return;
+        String signedIn = progressUser();
+        backendWorker.execute(() -> {
+            try {
+                java.util.Set<PuzzleDefinition> remote = scoreBackend.getCompletedPuzzles();
+                if (remote.isEmpty()) return;
+                postUi(() -> {
+                    if (signedIn != null && signedIn.equals(progressUser())) {
+                        coordinator.restoreCompleted(remote);
+                        progressStore.saveCompleted(signedIn, coordinator.completedPuzzles());
+                        syncPuzzle();
+                    }
+                });
+            } catch (Exception ignored) {
+                // Jika offline/server lambat, tetap pakai progres lokal tanpa mengganggu permainan.
+            }
+        });
+    }
+
     @Override
     public void dispose() {
+        saveCurrentDraft();
         disposed = true;
         pendingUiUpdates.clear();
         backendWorker.shutdownNow();

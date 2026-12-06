@@ -34,24 +34,33 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
     private DialogueOverlay dialogueOverlay;
     private boolean dialogueShown;
 
+    /** The game's habitat with local progress saving enabled (used by MarsRebootGame). */
+    public static HabitatScreen forGame(ScoreBackendClient scoreBackend, String progressPrefsName) {
+        return new HabitatScreen(scoreBackend, true, new LocalProgressStore(progressPrefsName));
+    }
+
     /** The game's habitat, with puzzle dialogue. */
     public HabitatScreen(ScoreBackendClient scoreBackend) {
-        this(scoreBackend, true);
+        this(scoreBackend, true, LocalProgressStore.disabled());
     }
 
     /** Habitat without dialogue, for checks that drive the puzzles directly. */
     public HabitatScreen() {
-        this(new ScoreBackendClient(), false);
+        this(new ScoreBackendClient(), false, LocalProgressStore.disabled());
     }
 
     /** Also used by checks that need their own server. */
     HabitatScreen(ScoreBackendClient scoreBackend, boolean withStory) {
+        this(scoreBackend, withStory, LocalProgressStore.disabled());
+    }
+
+    private HabitatScreen(ScoreBackendClient scoreBackend, boolean withStory, LocalProgressStore progressStore) {
         world = new HabitatWorld();
         viewport = new ExtendViewport(HabitatWorld.CAMERA_WIDTH, HabitatWorld.CAMERA_HEIGHT);
         followCamera = new FollowCamera();
         renderer = new HabitatRenderer();
         coordinator = new RunCoordinator(PythonRuntime.bundled());
-        ui = new HabitatUi(world, coordinator, scoreBackend);
+        ui = new HabitatUi(world, coordinator, scoreBackend, progressStore);
         ui.setResetViewAction(followCamera::resetView);
         input = new HabitatInput(world, viewport, ui, coordinator::view, renderer, followCamera);
         processors = new InputMultiplexer(input, ui.stage());

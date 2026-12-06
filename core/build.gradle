@@ -114,3 +114,12 @@ tasks.register('dialogueTest', JavaExec) {
   args rootProject.file('assets').absolutePath
 }
 check.dependsOn dialogueTest
+
+// Local progress store encoding/decoding and RunCoordinator restore; no OpenGL required.
+tasks.register('progressTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.habitat.LocalProgressStoreTest'
+}
+check.dependsOn progressTest

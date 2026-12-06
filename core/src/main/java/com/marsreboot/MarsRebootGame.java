@@ -63,7 +63,7 @@ public class MarsRebootGame extends Game {
     }
 
     private void enterHabitat() {
-        switchTo(new HabitatScreen(scoreBackend));
+        switchTo(HabitatScreen.forGame(scoreBackend, preferencesName + "-progress"));
     }
 
     private void switchTo(Screen next) {

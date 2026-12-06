@@ -202,6 +202,27 @@ public class ScoreBackendClient {
         }
     }
 
+    /** Mengambil daftar puzzle yang sudah pernah diselesaikan akun ini di server. */
+    public java.util.Set<PuzzleDefinition> getCompletedPuzzles() throws IOException, InterruptedException {
+        synchronized (requestLock) {
+            String response = send("GET", "/api/scores/me", null);
+            JsonValue scores = jsonReader.parse(response);
+            java.util.Set<PuzzleDefinition> completed = java.util.EnumSet.noneOf(PuzzleDefinition.class);
+
+            for (JsonValue entry : scores) {
+                String code = entry.getString("puzzleId", "");
+                for (PuzzleDefinition puzzle : PuzzleDefinition.values()) {
+                    if (puzzle.code().equalsIgnoreCase(code)) {
+                        completed.add(puzzle);
+                        break;
+                    }
+                }
+            }
+
+            return completed;
+        }
+    }
+
     /** Mengambil daftar 10 pemain terbaik untuk puzzle P1. */
     public List<String> getLeaderboard() throws IOException, InterruptedException {
         return getLeaderboard(PuzzleDefinition.ONE);

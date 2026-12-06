@@ -62,6 +62,12 @@ public final class RunCoordinator implements AutoCloseable {
     public RunCoordinator(Bridge bridge) { this.bridge = bridge; }
     private Snapshot initial() { return new RobotSimulation(puzzle.fixture(activeScenario)).snapshot(); }
     public boolean isCompleted(PuzzleDefinition p) { return completedPuzzles.contains(p); }
+    public java.util.Set<PuzzleDefinition> completedPuzzles() { return java.util.Set.copyOf(completedPuzzles); }
+    public void restoreCompleted(java.util.Set<PuzzleDefinition> saved) {
+        if (closed || future != null || replay != null || saved == null) return;
+        completedPuzzles.addAll(saved);
+        completed = isCompleted(puzzle);
+    }
     public boolean isUnlocked(PuzzleDefinition p) {
         PuzzleDefinition req = java.util.Objects.requireNonNull(p).prerequisite();
         return req == null || isCompleted(req);
