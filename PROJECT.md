@@ -134,11 +134,11 @@ flowchart TD
     APPLY --> SAVE[USULAN: simpan progres dan kode per puzzle di klien]
     SAVE --> SCORE[Kirim skor hasil lulus ke backend]
     SCORE --> STORED{Skor tersimpan?}
-    STORED -->|Ya| NEXT{Puzzle 9 selesai?}
+    STORED -->|Ya| NEXT{Semua puzzle selesai?}
     STORED -->|Tidak| SAVEERR[USULAN: beri pesan dan opsi coba simpan skor lagi]
     SAVEERR --> NEXT
     NEXT -->|Belum| WORLD
-    NEXT -->|Ya| ENDING[Penutup cerita: pompa aktif dan aliran air kembali]
+    NEXT -->|Ya| ENDING[Penutup: habitat pulih, kapal kru menjemput, kredit]
     ENDING --> WORLD
     ACTION -->|Puzzle selesai| REPLAY[USULAN: ulangi untuk memperbaiki rekor]
     REPLAY --> TERMINAL
@@ -364,6 +364,8 @@ Saat ide disepakati, perbarui bagian yang terdampak dan tambahkan satu baris di 
 | 13 November 2026 | Dipilih | Pengguna meminta konteks, dokumentasi dan skill disatukan ke repository libGDX supaya tim mendapat konteks yang sama setelah clone. | Root MarsReboot menjadi sumber utama; folder dokumentasi lama cadangan. TEAM_GUIDE/TEAM_PROMPTS memberi urutan kerja dan prompt empat peran; tidak mengotorisasi commit/push/backend otomatis. |
 | 13 November 2026 | Dipilih / diimplementasikan / teruji terbatas | Pengguna meminta integrasi terminal sampai Python nyata dan memilih Python dibundel bersama game. | Eksperimen p1-a memakai CPython 3.15.2 Windows x64, domain Java otoritatif, Run/Stop/Reset/replay serta ZIP uji. Bukan persetujuan aslab, backend atau komputer kedua; kontrak dan bukti pada PYTHON_RUNTIME/VERIFICATION. |
 | 30 November 2026 | Dipilih (peta/posisi); Diimplementasikan & teruji otomatis (usulan rincian menunggu review tim) | Pengguna menyetujui puzzle tambahan berpeta akar 7×5 (`B1 — Akar Kebun`) ditempatkan setelah P6 dan sebelum P7 (terbuka sementara setelah P5 sampai P6 ada) tanpa mengubah nomor P6–P9 dan target 9 puzzle, serta perbaikan bug non-blocking backend, Peta Misi scrollable, sinar panen 4 kolom, dan pesan batas API/air. | `PuzzleDefinition.B1` + `code()` ("P1".."P5", "B1"), multi-row root renderer/hit-test, worker daemon backend, dan `slowServerDesktopTest` masuk `verifyDesktopDemo`. Catatan desain: solusi acuan P4 juga lulus P5 (tidak diubah tanpa keputusan tim). |
+| 6 Desember 2026 | Dipilih; Diimplementasikan & teruji otomatis | Pengguna memilih tiga puzzle bonus lagi seperti B1 dengan materi pra-P6: `B2 — Jalur Patroli` (`list` + `for`), `B3 — Sampai Mentok` (`while`), `B4 — Hitung Langkah` (`def` + `return`), urutan buka B1 → B2 → B3 → B4. Pembagian kerja: Claude menulis kode/test/fixture dan dokumen; Antigravity (Gemini 4 Neon High lewat `agy -p`, tanpa tool) mereview soal dan diff serta menulis draf dialog/hint. Celah hafalan B3/B4 diterima seperti B1; batas B2 tetap 34 aksi. | RULES.md §16, `PuzzleDefinition.B2..B4`, `PuzzleCatalog`, tab Misi/papan skor dua baris. P6–P9 dan target 9 puzzle utama tidak berubah. Skor B2–B4 ke server Railway belum diperiksa manual. |
+| 6 Desember 2026 | Dipilih; Diimplementasikan & teruji otomatis | Pengguna meminta semua puzzle diselesaikan. Ditambahkan P6 (`def` + parameter, tanam), P7 (`list`/`tuple`), P8 (`set` + debugging DFS), dan P9 (antrean/BFS). API baru: `plant()`, `can_plant()`, `activate()`, `get_targets()`, `is_blocked(x, y)`, masing-masing hanya di puzzle-nya. B1 kini terbuka setelah P6. Dialog dan review oleh Antigravity. | RULES.md §17, `PuzzleCatalog`, `PuzzleDefinition.SIX..NINE`, `docs/mars/main/agy/review-p6-p9.md`. Target 9 puzzle utama terpenuhi di kode; playtest manusia dan skor Railway P6–P9 belum. |
 
 ## 12. AI Development Strategy & Workflow
 

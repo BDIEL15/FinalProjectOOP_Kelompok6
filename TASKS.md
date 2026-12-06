@@ -543,3 +543,79 @@ Langkah berikutnya dan kriteria selesai:
   - `HabitatUi`, `HomeScreen`, `assets/dialogue/puzzles.json`: tab `B1` (6 tab muat pada lebar minimum Misi `270f`), status B1 di Peta Misi, papan skor B1 di Home/Habitat, header Field Log B1 tanpa `/ 9`, dan dialog `B1` lulus `DialogueTest`.
 - **Verifikasi aktual:** `.\gradlew.bat verifyDesktopDemo --offline --continue --console=plain` **PASS (exit 0)** — rincian lengkap di [VERIFICATION.md §26](VERIFICATION.md#26-perbaikan-bug-non-blocking-peta-misi-rendererpesan-dan-puzzle-akar-b1--30-november-2026). Screenshot P1–P5, B1, dan Peta Misi (`1280×720`, `900×600`, `640×480`) diperiksa langsung. Dokumen `README`, `PROJECT`, `RULES`, `DESIGN`, `TEST_PLAN`, `VERIFICATION`, dan `TASKS` sudah diperbarui.
 - **Belum selesai / langkah berikutnya:** pengguna meninjau & melakukan commit pada branch `abdiel/gabungan-cutscene-ui`, tim meninjau rincian B1 dan catatan desain P4/P5, playtest manusia langsung (termasuk suara, Spasi, zoom, dan B1), lalu bangun ulang `bundleWindows` dan uji di komputer kedua.
+
+### 6 Desember 2026 — Claude × Antigravity: ikon aplikasi untuk build dan itch.io
+
+- **Permintaan:** ikon aplikasi baru yang dipasang ke game, sebagai bagian dari paket halaman itch.io (aset halaman ada di workspace terpisah `C:\Users\abdie\MarsReboot-Trailer\itch\`).
+- **Hasil:** ikon rover dengan layar `>_` (gambar dasar dari Antigravity / Gemini 4 Neon High, dipotong dan diskalakan oleh Claude). Ditambahkan `lwjgl3/src/main/resources/marsreboot{128,64,32,16}.png`; `Lwjgl3Launcher.java:44` kini memakai file itu. `lwjgl3/icons/logo.png` (256 px), `logo.ico` (16–256), dan `logo.icns` diganti untuk Construo. File `libgdx*.png` dibiarkan.
+- **Verifikasi aktual:** `gradlew lwjgl3:run` membuka game; ikon jendela dibaca langsung dari jendela yang berjalan (WM_GETICON) dan cocok dengan ikon baru. ZIP `bundleWindows` belum dibangun ulang.
+- **Berikutnya:** pengguna meninjau dan commit; jalankan `bundleWindows` sebelum unggah ke itch.io. Ikon dibuat dengan bantuan AI, jadi ungkapkan di halaman itch. Tidak ada commit/push.
+
+### 6 Desember 2026 — Claude: layar judul beranimasi dan Keluar ke layar judul
+
+- **Permintaan:** perbagus layar awal sebelum login dengan gambar dari Antigravity Gemini 4 Neon (High) bergaya trailer, animasi di seluruh layar awal, dan tombol Keluar di game membawa pemain ke layar judul; tombol keluar game hanya di layar judul.
+- **Keputusan pengguna:** X/Alt+F4 tetap dialog lalu tutup game; Keluar di Home/Habitat memakai dialog "Kembali ke layar judul?"; cerita diketik hanya saat game pertama dibuka; gambar dibuat sebagai layer parallax terpisah.
+- **Hasil kode:** `TitleSequence` (baru, timing murni), `TitleScreen` (ditulis ulang: layer parallax, turun kamera, lampu outpost, logo trailer `assets/title/logo.png`, cerita diketik, menu Mulai/Keluar, konfirmasi keluar di layar, Kurangi Animasi), `ExitConfirmationDialog` (dialog berparameter + `returnToTitle`), `MarsRebootGame.showTitle(boolean)`, `HomeScreen` dan `HabitatUi`/`HabitatScreen` (tombol Keluar → layar judul). Test: `core/.../TitleSequenceTest.java` (`:core:titleTest`, masuk `check`) dan `TitleDesktopCheck` diperluas. Dokumen: DESIGN (alur + bagian "Layar judul"), TEST_PLAN UI-07 dan UI-10 baru, README, VERIFICATION §27.
+- **Gambar:** brief dan prompt di `docs/mars/title-art/PROMPTS.md`. **Belum dibuat.** Sampai ada, layar memakai aset cutscene/habitat sebagai cadangan.
+- **Verifikasi aktual:** `verifyDesktopDemo --offline --continue` PASS; screenshot `title-*.png` diperiksa (lihat VERIFICATION §27).
+- **Berikutnya:** pengguna menjalankan prompt di Antigravity dan menaruh hasil di `docs/mars/title-art/raw/`; Claude memproses ke `assets/title/` (perluas `tools/BakeCutsceneAssets.java`), menyetel posisi astronaut/rover terhadap foreground, membuat `assets/title/asset-manifest.json`; uji manual Home/Habitat → Keluar → layar judul. Tidak ada commit/push.
+
+### 6 Desember 2026 — Claude: rapikan layar judul, dialog Keluar, panel login, dan BGM judul
+
+- **Permintaan:** logo layar judul terlalu tinggi, menu dibuat kotak-kotak, dialog "Kembali ke layar judul?" offset/tembus, panel login dirapikan, dan BGM di layar awal.
+- **Hasil kode:** `TitleScreen` menata logo, cerita, dan menu sebagai satu kolom (logo turun; pengembali tanpa cerita lebih rendah lagi), menu MULAI/KELUAR jadi tombol pixel berbingkai (`ShapeRenderer`, area klik = kotak), dan memutar `assets/audio/title/music_title.wav` (loop, volume ikut fade, diam bila SFX dibisukan atau file tidak ada). `tools/GenerateTitleMusic.java` membuat musik orisinal 32 detik secara prosedural. `ExitConfirmationDialog`: pita judul memakai tinggi font (judul tidak lagi di garis bingkai), tombol sama lebar, `pack()`. `HomeScreen` dan `HabitatUi`: bingkai dialog solid + layar belakang digelapkan. Panel akun Home: tombol 2×2 seragam, petunjuk tidak dobel, status awal "belum masuk". `CutsceneDesktopCheck` kini menyimpan `home-dialog.png`.
+- **Verifikasi aktual:** `verifyDesktopDemo --offline --continue` PASS; screenshot diperiksa (VERIFICATION §28).
+- **Berikutnya:** playtest manusia untuk BGM (volume, loop) dan dialog di Habitat (belum ada screenshot otomatis). Tidak ada commit/push.
+
+### 6 Desember 2026 — Claude: cutscene awal per akun
+
+- **Permintaan:** akun yang baru pertama kali login melihat cutscene saat menekan Mulai Misi; akun yang sudah pernah main tidak perlu melihatnya lagi.
+- **Hasil kode:** `IntroRecord` (baru) menyimpan penanda per akun (`introSeen.account.<nama>`) dan satu penanda tamu (`introSeen`, kunci lama, jadi tamu yang sudah menonton tidak diputar ulang). `MarsRebootGame.startMission()` memeriksa akun yang masuk; penanda ditulis saat cutscene selesai/dilewati. Saat login, `HomeScreen` mengambil `/api/scores/me`; bila akun sudah punya skor, dianggap sudah pernah main (juga dari komputer lain). Gagal ambil skor → penanda lokal yang menentukan. Tidak ada perubahan backend.
+- **Verifikasi aktual:** `:core:introRecordTest` 8 PASS; `verifyDesktopDemo --offline --continue` PASS (jalur tamu di `cutsceneDesktopTest`). Jalur akun nyata (login ke server) belum diuji otomatis maupun manual.
+- **Batas:** akun yang pernah menonton cutscene di komputer lain tetapi belum punya skor akan melihatnya sekali lagi di komputer baru. Tidak ada commit/push.
+- **Perbaikan lanjutan (laporan pengguna: setelah login, Mulai Misi tidak memutar cutscene):** penanda akun tidak pernah tertulis, jadi Mulai Misi berjalan sebagai tamu (penanda tamu sudah `true` di komputer ini). Dua jalur penyebab ditutup di `HomeScreen`: (1) **Daftar** kini langsung masuk ke akun baru (sebelumnya harus menekan Masuk lagi); (2) tombol Mulai Misi dikunci ("Tunggu, menghubungi server...") selama permintaan akun berjalan. `verifyDesktopDemo` PASS. Belum diuji dengan login sungguhan ke server Railway.
+
+### 6 Desember 2026 — Claude × Antigravity: puzzle bonus B2–B4 (kode selesai, teruji otomatis)
+
+- **Keputusan pengguna:** 3 puzzle bonus seperti B1, materi pra-P6 (`list`, `while`, `def`+`return`); Claude menulis kode/test/fixture, Antigravity mengusulkan/mereview soal, menulis draf dialog, aset opsional, dan mereview diff. Rencana: `C:\Users\abdie\.claude\plans\nah-itu-saya-mau-melodic-pumpkin-of-1f1db4fe-6257-4e25-bc77-ab42c0411aea.md`.
+- **Selesai:** Fase 0 — spesifikasi Usulan di RULES.md §16, brief `docs/mars/bonus/AGY_BRIEF.md` (folder tulis agy: `docs/mars/bonus/agy/`, `docs/mars/bonus/raw/`). Fase 1 — `isBonus()` berbasis `number == 0`; `HabitatUi` membuat tab puzzle dan label Peta Misi bonus lewat loop (bonus di baris kedua); tab papan skor Home juga dua baris. `verifyDesktopDemo` PASS; `b1-start.png` diperiksa (tab dua baris rapi).
+- **Keputusan pengguna setelah review soal agy:** celah hafalan B3/B4 diterima seperti B1; batas B2 tetap 34; dialog dan hint memakai draf agy.
+- **Selesai (Fase 2–4):** `PuzzleDefinition.B2..B4` (Jalur Patroli, Sampai Mentok, Hitung Langkah), peta di `PuzzleCatalog` (`blockedExcept`), naskah di `assets/dialogue/puzzles.json`, test di `WaterPuzzleTest`, `PuzzleDesktopSmokeTest`, dan `SlowServerDesktopCheck` (kini 9 skor). Review diff agy: 0 bug, 5 saran dipakai; audit `number()` menemukan badge "BIO-DOME P0" untuk bonus, diperbaiki memakai `code()`. Dokumen: RULES §16 (Diimplementasikan), DESIGN, TEST_PLAN §14, PROJECT log, README, VERIFICATION §30.
+- **Verifikasi aktual:** lihat VERIFICATION §30 (`waterPuzzleTest` 101, `dialogueTest`, `puzzleDesktopTest` 210, `slowServerDesktopTest` 9 skor PASS; `verifyDesktopDemo` penuh belum diulang setelah perbaikan test server lambat).
+- **Berikutnya:** mainkan B2–B4 manual (`gradlew lwjgl3:run`) dan kirim satu skor B2 ke server Railway; aset bonus dari agy masih opsional. Tidak ada commit/push.
+
+### 6 Desember 2026 — Ingat akun, kunci jawaban, dan pemeriksaan backend bonus
+
+- **Permintaan:** setelah game ditutup, nama dan sandi terakhir tetap terisi; kunci jawaban tiap soal; pastikan backend cocok untuk B2–B4.
+- **Hasil:** `SavedLogin` (baru) menyimpan nama + sandi login sukses terakhir di Preferences lokal (`login.username`, `login.password` Base64). Home mengisinya saat belum masuk; "Keluar akun" menghapus sandi dan menyimpan nama. Kunci jawaban P1–P5, B1–B4 di `docs/mars/KUNCI_JAWABAN.md`, dijaga `:core:answerKeyTest`.
+- **Backend:** tidak perlu diubah: `puzzleId` divalidasi pola `[A-Za-z0-9_.:-]{1,64}`, bukan daftar tetap. Server tetap memercayai `actionCount` dari klien (keterbatasan lama, bukan karena bonus).
+- **Verifikasi aktual:** VERIFICATION §31 (`verifyDesktopDemo` PASS).
+- **Berikutnya:** coba manual: masuk, tutup game, buka lagi, lalu tekan Masuk; kirim satu skor B2 ke Railway. Tim memutuskan apakah penyimpanan sandi lokal dapat diterima untuk komputer lab bersama. Tidak ada commit/push.
+### 6 Desember 2026 — Claude × Antigravity: bar penjemputan dan cutscene penutup (kode selesai, teruji otomatis)
+
+- **Permintaan:** penutup cerita dengan bar "waktu menunggu penjemputan" yang naik tiap puzzle selesai, cutscene baru, dikerjakan bersama `agy`. Pengguna memilih: bar menghitung semua puzzle (utama + bonus), cerita habitat pulih lalu dijemput, setelahnya kredit lalu kembali ke habitat, dan agy membuat aset/draf/review sementara Claude menulis kode final. Persetujuan tim belum dicatat.
+- **Hasil:** `RescueProgress`, `RescueBar`, `EndingTrigger` (`habitat/`), bar di `HabitatUi` (pill kiri atas), `HabitatScreen.setEndingAction`, `MarsRebootGame.playCutscene/replayEnding/hasSeenEnding`, flag `endingSeen.<jumlah puzzle>` di `IntroRecord.ending`, tombol "Putar ulang penutup" di `HomeScreen`, `assets/cutscene/ending.json` (6 shot, ~79 dtk) dengan `sky_dawn.png`, `crew.png`, `ramp.png`. `tools/BakeCutsceneAssets.java` dapat memotong baris saja (`cropRows`). Brief, naskah, dan review agy di `docs/mars/ending/`.
+- **Kerja dengan Antigravity:** 3 sesi `agy -p`: gambar (3 PNG; `F_crew` butuh beberapa percobaan dan hasil akhirnya tidak sempurna), naskah teks (`ending_draft.md`), dan review kode (`review-ending.md`: 12 temuan, 8 dipakai, 4 ditolak/ditunda dengan alasan).
+- **Verifikasi aktual:** VERIFICATION §32.
+- **Belum:** playtest manusia dengan suara (cutscene dan bar), tinjauan tim atas cerita dan teks kredit ("Tim mars_reboot.py" karena nama anggota belum ditetapkan), pemeriksaan lisensi aset AI, musik/SFX khusus penutup (memakai `hope`, `calm`, `rocket`), label bar setelah penutup ("SIAP MENJEMPUT" masih tampil), dan verifikasi skenario progres pulih dari server. Belum ada commit.
+- **Berikutnya:** mainkan sampai semua puzzle selesai dan tonton penutup; periksa gambar kru (satu anggota tidak melambai pada frame 3). Sesi lain menambah P6–P9; setelah itu total bar otomatis menyesuaikan dan penutup muncul lagi bagi yang sudah menonton versi lama.
+
+### 6 Desember 2026 — Claude × Antigravity: puzzle utama P6–P9 (kode selesai, teruji otomatis)
+
+- **Permintaan:** "selesaikan SEMUA PUZZLE", kerja sama dengan sesi cutscene/bar penjemputan dan agy. Sebelumnya hanya P1–P5 dan B1–B4 yang ada; P6–P9 belum ada.
+- **Hasil:** 4 puzzle utama baru, sehingga totalnya 13 (P1–P9 dan B1–B4). Urutan buka P5 → P6 → P7 → P8 → P9; B1 sekarang terbuka setelah P6.
+  - **P6 Rutinitas Perawatan:** `def` + parameter, `plant()`/`can_plant()`.
+  - **P7 Periksa Jalur Pompa:** list/tuple, `get_targets()` + `activate()`.
+  - **P8 Lorong Buntu:** set + debugging DFS.
+  - **P9 Pulihkan Pompa Utama:** antrean/BFS, `is_blocked(x, y)`.
+  - **File:** `RobotSimulation` (tujuan tanam/aktivasi), `TargetEvaluation`, `PlantCommand`, `ActivateCommand`, `GridPuzzleConfig`/`GridPuzzleFactory`, `PuzzleCatalog`, `PuzzleDefinition`, `PythonRuntime`, `runner.py`, renderer, `HabitatUi`, `puzzles.json`.
+  - **Dokumen:** aturan di RULES.md §17, kunci jawaban di `docs/mars/KUNCI_JAWABAN.md`.
+- **Antigravity:** menulis draf dialog P6–P9 (dipakai) dan mereview kode (7 temuan). Keputusan ada di `docs/mars/main/agy/review-p6-p9.md`. Akibat review, peta P9 diganti labirin bersiklus, `is_blocked` di-clamp, dan `harvest` ditolak di P6–P9.
+- **Koordinasi:** sesi "Selesai semua puzzle terjadi apa" memegang bar penjemputan, ending, dan font editor. Bar menghitung `PuzzleDefinition.values()`, jadi otomatis menjadi 13.
+- **Verifikasi aktual:** VERIFICATION §33.
+- **Belum:**
+  - Main manual P6–P9 dan kirim skor P6–P9 ke Railway.
+  - Hardcode P8/P9 dengan peta yang dihafal tetap mungkin (pintu/pompa diketahui dari `get_targets()`).
+  - Tidak ada commit/push.
+
+- [x] Font terminal dapat diatur (50–160%) — kode `CodeFontSize`, `HabitatUi`, `PythonCodeArea`; test `:core:codeFontTest`, `:lwjgl3:fontDesktopTest`. Belum ada playtest manusia untuk Ctrl+roda/tombol keyboard asli.

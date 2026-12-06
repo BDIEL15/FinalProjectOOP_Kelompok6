@@ -52,8 +52,10 @@ public final class DialogueTest {
             if (puzzle.watering()) {
                 check(all.contains(puzzle.fixture().waterSupply() + " unit"), puzzle + " states its real water supply");
                 check(all.contains(Integer.toString(puzzle.scenarioCount())), puzzle + " states its real scenario count");
-            } else {
+            } else if (puzzle.harvesting()) {
                 check(all.contains(puzzle.targetCount() + " tanaman matang"), puzzle + " states its real target count");
+            } else {
+                check(all.contains(Integer.toString(puzzle.scenarioCount())), puzzle + " states its real scenario count");
             }
             String squeezed = all.replaceAll("\\s+", "");
             check(!squeezed.contains(puzzle.reference().replaceAll("\\s+", "")), puzzle + " does not reveal its solution");

@@ -111,11 +111,41 @@ def get_pos():
     return tuple(call("get_pos", []))
 
 
+def plant():
+    return call("plant", [])
+
+
+def can_plant():
+    return call("can_plant", [])
+
+
+def activate():
+    return call("activate", [])
+
+
+def get_targets():
+    return [tuple(target) for target in call("get_targets", [])]
+
+
+def is_blocked(x, y):
+    if type(x) is not int or type(y) is not int:
+        raise TypeError("is_blocked(x, y) butuh dua bilangan bulat")
+    # Huge numbers are far outside the map; send -1 so Java never sees an overflowing value.
+    limit = 1 << 31
+    if not -limit <= x < limit:
+        x = -1
+    if not -limit <= y < limit:
+        y = -1
+    return call("is_blocked", [x, y])
+
+
 sys.stdout = sys.stderr = Output()
 send("ready", {})
 try:
     namespace = dict(__builtins__=builtins, __name__="__main__", move=move, harvest=harvest,
-                     can_harvest=can_harvest, get_pos=get_pos, water=water, needs_water=needs_water)
+                     can_harvest=can_harvest, get_pos=get_pos, water=water, needs_water=needs_water,
+                     plant=plant, can_plant=can_plant, activate=activate, get_targets=get_targets,
+                     is_blocked=is_blocked)
     exec(compile(packet["payload"]["source"], "solusi_p1.py", "exec"), namespace)
 except BaseException as error:
     line = getattr(error, "lineno", None)

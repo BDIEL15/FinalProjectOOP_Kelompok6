@@ -108,7 +108,7 @@ public final class SlowServerDesktopCheck extends ApplicationAdapter {
             JsonValue score = new JsonReader().parse(savedScores.get(i));
             check(score.getString("puzzleId").equals(ScoreBackendClient.puzzleId(puzzle)), "scores arrive in order: " + score);
             check(score.getInt("score") == puzzle.referenceActions(), "a score counts the actions of all scenarios: " + score);
-            check(score.get("metrics").getInt("waterUsed") == (puzzle.watering() ? 2 * puzzle.scenarioCount() : 0),
+            check(score.get("metrics").getInt("waterUsed") == (puzzle.watering() ? puzzle.targetCount() * puzzle.scenarioCount() : 0),
                 "a score counts the water of all scenarios: " + score);
         }
         System.out.println("PASS: " + puzzles.length + " scores saved to a slow server without freezing the game.");

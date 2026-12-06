@@ -59,7 +59,8 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
     public void render() {
         try {
             screen.render(Gdx.graphics.getDeltaTime());
-            if ((System.nanoTime() - phaseStart) / 1e9 > 30) {
+            // P6-P9 and B2-B4 replay up to 111 actions over three scenarios at normal animation speed.
+            if ((System.nanoTime() - phaseStart) / 1e9 > (phase >= 18 ? 150 : 30)) {
                 throw new AssertionError("phase timed out: " + phase + " " + screen.puzzleView());
             }
             switch (phase) {
@@ -384,11 +385,23 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     String limitTitle = field(ui, "consoleTitleLabel", Label.class).getText().toString();
                     check(limitTitle.contains("API") && !limitTitle.contains("aksi"),
                         "API limit shows API message instead of action limit: " + limitTitle);
-
-                    // Select B1 root puzzle (unlocked after P5).
+                    startBonus(com.marsreboot.runtime.PuzzleDefinition.SIX);
+                }
+                case 18 -> {
+                    if (finishBonus(com.marsreboot.runtime.PuzzleDefinition.SIX, 78)) startBonus(com.marsreboot.runtime.PuzzleDefinition.SEVEN);
+                }
+                case 19 -> {
+                    if (finishBonus(com.marsreboot.runtime.PuzzleDefinition.SEVEN, 58)) startBonus(com.marsreboot.runtime.PuzzleDefinition.EIGHT);
+                }
+                case 20 -> {
+                    if (finishBonus(com.marsreboot.runtime.PuzzleDefinition.EIGHT, 92)) startBonus(com.marsreboot.runtime.PuzzleDefinition.NINE);
+                }
+                case 21 -> {
+                    if (!finishBonus(com.marsreboot.runtime.PuzzleDefinition.NINE, 32)) break;
+                    // Select B1 root puzzle (unlocked after P6).
                     click("selectPuzzleB1");
                     screen.render(0);
-                    check(screen.puzzleView().puzzle() == com.marsreboot.runtime.PuzzleDefinition.B1, "B1 unlocked after P5");
+                    check(screen.puzzleView().puzzle() == com.marsreboot.runtime.PuzzleDefinition.B1, "B1 unlocked after P6");
                     check(terminal.getTitleLabel().getText().toString().equals("b1.py"), "B1 code window named b1.py");
                     check(field(ui, "logHeaderLabel", Label.class).getText().toString().contains("B1")
                         && !field(ui, "logHeaderLabel", Label.class).getText().toString().contains("/ 9"),
@@ -417,14 +430,24 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
                     click("runPuzzle");
                     next();
                 }
-                case 18 -> {
+                case 22 -> {
                     if (screen.puzzleView().status() != Status.SUCCESS) break;
                     frameSteps(0.35f);
                     check(screen.puzzleView().completed() && screen.puzzleView().scenariosPassed() == 2, "B1 both scenarios pass");
                     check(screen.puzzleView().totalActions() == 50 && screen.puzzleView().totalWaterUsed() == 4, "B1 totals 50 actions / 4 water");
                     check(field(ui, "successSummaryLabel", Label.class).getText().toString().contains("50 aksi"), "B1 success summary");
                     capture("b1-success");
-                    System.out.println("PASS: " + assertions + " Python puzzle desktop assertions; P1-P5, B1, windows, editor, real CPython and OpenGL.");
+                    startBonus(com.marsreboot.runtime.PuzzleDefinition.B2);
+                }
+                case 23 -> {
+                    if (finishBonus(com.marsreboot.runtime.PuzzleDefinition.B2, 72)) startBonus(com.marsreboot.runtime.PuzzleDefinition.B3);
+                }
+                case 24 -> {
+                    if (finishBonus(com.marsreboot.runtime.PuzzleDefinition.B3, 111)) startBonus(com.marsreboot.runtime.PuzzleDefinition.B4);
+                }
+                case 25 -> {
+                    if (!finishBonus(com.marsreboot.runtime.PuzzleDefinition.B4, 102)) break;
+                    System.out.println("PASS: " + assertions + " Python puzzle desktop assertions; P1-P9, B1-B4, windows, editor, real CPython and OpenGL.");
                     Gdx.app.exit();
                 }
             }
@@ -433,6 +456,42 @@ public final class PuzzleDesktopSmokeTest extends ApplicationAdapter {
             error.printStackTrace();
             Gdx.app.exit();
         }
+    }
+
+    /** Selects a 3-scenario puzzle (P6-P9, B2-B4) unlocked by the previous one, checks its window and tab fit, and runs its reference. */
+    private void startBonus(com.marsreboot.runtime.PuzzleDefinition puzzle) {
+        String name = puzzle.code().toLowerCase(java.util.Locale.ROOT);
+        String tabName = "selectPuzzle" + (puzzle.isBonus() ? puzzle.code() : String.valueOf(puzzle.number()));
+        click(tabName);
+        screen.render(0);
+        check(screen.puzzleView().puzzle() == puzzle, puzzle + " unlocked after " + puzzle.prerequisite());
+        check(screen.puzzleView().scenarioCount() == 3, puzzle + " has three scenarios");
+        check(terminal.getTitleLabel().getText().toString().equals(name + ".py"), puzzle + " code window named " + name + ".py");
+        float oldMw = mission.getWidth();
+        mission.setWidth(270f);
+        mission.validate();
+        Actor tab = ui.stage().getRoot().findActor(tabName);
+        Vector2 right = tab.localToStageCoordinates(new Vector2(tab.getWidth(), 0f));
+        check(right.x <= mission.getRight() + 1f, puzzle + " tab fits at min mission width");
+        mission.setWidth(oldMw);
+        mission.validate();
+        screen.render(0);
+        capture(name + "-start");
+        editor.setText(puzzle.reference());
+        click("runPuzzle");
+        next();
+    }
+
+    private boolean finishBonus(com.marsreboot.runtime.PuzzleDefinition puzzle, int actions) {
+        if (screen.puzzleView().status() != Status.SUCCESS) return false;
+        frameSteps(0.35f);
+        check(screen.puzzleView().completed() && screen.puzzleView().scenariosPassed() == 3, puzzle + " all scenarios pass");
+        int water = puzzle.watering() ? 9 : 0;
+        check(screen.puzzleView().totalActions() == actions && screen.puzzleView().totalWaterUsed() == water,
+            puzzle + " totals " + actions + " actions / " + water + " water");
+        check(field(ui, "successSummaryLabel", Label.class).getText().toString().contains(actions + " aksi"), puzzle + " success summary");
+        capture(puzzle.code().toLowerCase(java.util.Locale.ROOT) + "-success");
+        return true;
     }
 
     private void workspaceChecks() {

@@ -33,6 +33,8 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
     private PuzzleStory story;
     private DialogueOverlay dialogueOverlay;
     private boolean dialogueShown;
+    private final EndingTrigger endingTrigger = new EndingTrigger();
+    private Runnable endingAction;
 
     /** The game's habitat with local progress saving enabled (used by MarsRebootGame). */
     public static HabitatScreen forGame(ScoreBackendClient scoreBackend, String progressPrefsName) {
@@ -112,6 +114,7 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
         coordinator.update(delta, HabitatUi.isReducedMotion());
         ui.sync();
         updateStory(delta);
+        updateEnding(delta);
         followCamera.update(world, delta, viewport.getWorldWidth(), viewport.getWorldHeight(), HabitatUi.isReducedMotion());
         applyCamera();
 
@@ -165,6 +168,41 @@ public final class HabitatScreen extends ScreenAdapter implements ExitConfirmati
     }
 
     public RunCoordinator.View puzzleView() { return coordinator.view(); }
+
+    /** One step larger (+1), smaller (-1) or 100% (0) for the terminal text; also used by checks. */
+    public void changeTerminalFont(int direction) { ui.changeTerminalFont(direction); }
+
+    /** Height of one code line, for checks. */
+    public float codeLineHeight() { return ui.codeLineHeight(); }
+
+    /** The rescue bar's current text, for checks. */
+    public String rescueText() { return ui.rescueText(); }
+
+    /**
+     * Plays the ending once every puzzle is done and the habitat is quiet (see {@link EndingTrigger}).
+     * The game sets it only while the player has not seen the ending yet.
+     */
+    public void setEndingAction(Runnable action) {
+        endingAction = action;
+    }
+
+    private void updateEnding(float delta) {
+        if (endingAction == null) return;
+        boolean allDone = RescueProgress.of(coordinator.completedPuzzles()).isComplete();
+        // While the terminal is open the player may be typing; the ending waits until it is closed.
+        boolean busy = dialogue.isActive() || !coordinator.view().canRun() || ui.isExitConfirmationOpen()
+            || world.mode() == HabitatWorld.Mode.TERMINAL;
+        if (!endingTrigger.update(delta, allDone, busy)) return;
+        Runnable action = endingAction;
+        endingAction = null;
+        // The action replaces this screen, so run it after the current frame.
+        Gdx.app.postRunnable(action);
+    }
+
+    /** Lets the HUD Keluar button go back to the title screen instead of closing the game. */
+    public void setReturnToTitleAction(Runnable action) {
+        ui.setReturnToTitleAction(action);
+    }
 
     @Override
     public void showExitConfirmation() {

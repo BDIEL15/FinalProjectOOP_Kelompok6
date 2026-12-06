@@ -59,8 +59,17 @@ public final class CutsceneDesktopCheck extends ApplicationAdapter {
         steps.add(() -> {}); // the screen changes after the frame that requested it
         steps.add(() -> {
             screenIs(HabitatScreen.class, "Esc continues to the habitat");
+            // A login remembered from an earlier run is filled in, so the player only presses Masuk.
+            game.savedLogin().remember("pilot_uji", "sandi-uji-123");
             game.showHome();
+            check(homeField("usernameField").getText().equals("pilot_uji")
+                && homeField("passwordField").getText().equals("sandi-uji-123"), "Home fills in the remembered login");
             capture("home");
+            ((HomeScreen) game.getScreen()).showExitConfirmation();
+        });
+        for (int i = 0; i < 45; i++) steps.add(() -> {}); // real frames for the dialog's fade-in
+        steps.add(() -> {
+            capture("home-dialog");
             game.startMission();
         });
         steps.add(() -> {
@@ -175,6 +184,16 @@ public final class CutsceneDesktopCheck extends ApplicationAdapter {
             Field field = HabitatUi.class.getDeclaredField("reducedMotion");
             field.setAccessible(true);
             field.setBoolean(null, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private com.badlogic.gdx.scenes.scene2d.ui.TextField homeField(String name) {
+        try {
+            Field field = HomeScreen.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return (com.badlogic.gdx.scenes.scene2d.ui.TextField) field.get(game.getScreen());
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }

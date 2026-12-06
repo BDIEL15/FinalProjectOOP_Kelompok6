@@ -5,6 +5,8 @@ import com.marsreboot.robot.RobotSimulation;
 import com.marsreboot.robot.MoveCommand;
 import com.marsreboot.robot.HarvestCommand;
 import com.marsreboot.robot.WaterCommand;
+import com.marsreboot.robot.PlantCommand;
+import com.marsreboot.robot.ActivateCommand;
 import com.marsreboot.robot.RobotCommand;
 import com.marsreboot.robot.RobotSimulation.Snapshot;
 import com.marsreboot.runtime.RunCoordinator.*;
@@ -155,7 +157,7 @@ public final class PythonRuntime implements Bridge {
                         JsonValue args = required(payload,"args");
                         if (!args.isArray()) throw new IOException("Argumen bukan array.");
                         String name = string(payload,"name");
-                        int arity = name.equals("move") ? 1 : 0;
+                        int arity = name.equals("move") ? 1 : name.equals("is_blocked") ? 2 : 0;
                         if (args.size != arity) throw new IOException("Jumlah argumen API tidak sah.");
                         JsonValue result = null;
                         RobotCommand command = null;
@@ -164,12 +166,38 @@ public final class PythonRuntime implements Bridge {
                                 if (!args.get(0).isString()) throw new IOException("Arah harus string.");
                                 command = new MoveCommand(args.get(0).asString());
                             }
-                            case "harvest" -> command = new HarvestCommand();
-                            case "can_harvest" -> result = new JsonValue(simulation.canHarvest());
+                            case "harvest", "can_harvest" -> {
+                                if (puzzle.planting() || puzzle.activating()) throw new IOException("API panen tidak tersedia pada P6-P9.");
+                                if (name.equals("harvest")) command = new HarvestCommand();
+                                else result = new JsonValue(simulation.canHarvest());
+                            }
                             case "water", "needs_water" -> {
                                 if (!puzzle.watering()) throw new IOException("API air hanya tersedia pada puzzle irigasi.");
                                 if (name.equals("water")) command = new WaterCommand();
                                 else result = new JsonValue(simulation.needsWater());
+                            }
+                            case "plant", "can_plant" -> {
+                                if (!puzzle.planting()) throw new IOException("API tanam hanya tersedia pada puzzle tanam (P6).");
+                                if (name.equals("plant")) command = new PlantCommand();
+                                else result = new JsonValue(simulation.canPlant());
+                            }
+                            case "activate" -> {
+                                if (!puzzle.activating()) throw new IOException("activate() hanya tersedia pada puzzle P7-P9.");
+                                command = new ActivateCommand();
+                            }
+                            case "get_targets" -> {
+                                if (!puzzle.activating()) throw new IOException("get_targets() hanya tersedia pada puzzle P7-P9.");
+                                result = new JsonValue(JsonValue.ValueType.array);
+                                for (var target : simulation.getTargets()) {
+                                    JsonValue pair = new JsonValue(JsonValue.ValueType.array);
+                                    pair.addChild(new JsonValue((long) target.x())); pair.addChild(new JsonValue((long) target.y()));
+                                    result.addChild(pair);
+                                }
+                            }
+                            case "is_blocked" -> {
+                                if (!puzzle.mapSensor()) throw new IOException("is_blocked() hanya tersedia pada puzzle P9.");
+                                if (!args.get(0).isLong() || !args.get(1).isLong()) throw new IOException("is_blocked(x, y) butuh dua bilangan bulat.");
+                                result = new JsonValue(simulation.isBlocked((int) args.get(0).asLong(), (int) args.get(1).asLong()));
                             }
                             case "get_pos" -> {
                                 var position = simulation.getPos(); result = new JsonValue(JsonValue.ValueType.array);

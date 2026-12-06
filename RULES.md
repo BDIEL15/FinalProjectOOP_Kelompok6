@@ -194,3 +194,125 @@ Posisi hardcode 0,2 lulus p4-a tetapi gagal p4-b. Tidak ada klaim pencegahan sel
 
 - **P5 (`p5-a`, `p5-b`, `p5-c`):** grid 4×1, tiga skenario irigasi (dry `[0,3]`, `[1,2]`, `[2,3]`), 2 air/12 aksi/1.024 request per skenario; referensi 15 aksi/6 air total. Kegagalan khusus pada `p5-b` dan `p5-c` telah diuji. *Catatan desain:* solusi acuan P4 juga lulus P5; belum diubah karena menunggu keputusan tim.
 - **B1 — Akar Kebun (`b1-a`, `b1-b`, status Usulan rincian):** puzzle tambahan grid 7×5 (14 petak akar dapat dilalui, 21 petak terhalang, mulai di `(3,4)` baris atas `y=4`), empat ujung akar `(0,3)`, `(6,3)`, `(6,1)`, `(3,0)`. Dry `b1-a`: `(0,3)` & `(3,0)` (`[21,3]`); `b1-b`: `(6,3)` & `(6,1)` (`[27,13]`). Anggaran per skenario: 2 air, 36 aksi, 1.024 request. `move()` ke petak terhalang mengembalikan `False` dan memakai 1 aksi. Solusi acuan `def` menghabiskan 25 aksi/2 air per skenario (total 50 aksi/4 air); alternatif `while move(...)` lulus dengan 29 aksi/skenario (58 total). Penggunaan `def` belum dinilai otomatis. Kode skor/UI memakai `code()` (`"B1"`), tidak diberi nomor 6; terbuka sementara setelah P5 sampai P6 tersedia.
+
+## 16. Puzzle tambahan B2–B4 (materi pra-P6) — 6 Desember 2026
+
+**Status: Diimplementasikan** (dirancang Claude, direview Antigravity, disetujui pengguna 6 Desember 2026; dibuktikan `waterPuzzleTest` dan `puzzleDesktopTest`, lihat VERIFICATION.md §30). Celah hafalan yang tersisa diterima pengguna seperti B1 (lihat catatan per puzzle). Keputusan pengguna: tiga puzzle bonus seperti B1 dengan materi `list`, `while`, dan `def` + `return`. P6–P9 dan target 9 puzzle tidak berubah. Semua memakai jenis irigasi (`IrrigationPuzzleConfig`), dinding sama di semua skenario, API robot yang sudah ada (tidak ada API baru), 1.024 request per skenario. Konsep tidak dinilai otomatis; skenario berbeda membuat solusi hafalan gagal. Koordinat `(x,y)`, `y=0` baris bawah, indeks petak `y*7+x`. Angka aksi di bawah dibuktikan test.
+
+Urutan buka: P5 → B1 → B2 → B3 → B4.
+
+### B2 — Jalur Patroli (`list` + `for`)
+
+Lorong berkelok satu jalur tanpa cabang (22 petak), mulai `(0,0)`:
+
+```text
+y=4: ooooooo
+y=3: o.....o
+y=2: oooo..o
+y=1: ...o..o
+y=0: Rooo.oo
+```
+
+Jalur: east 3 → north 2 → west 3 → north 2 → east 6 → south 4 → west 1 (berakhir di `(5,0)`). Air 3, batas 34 aksi per skenario, 3 skenario:
+- `b2-a`: `(2,0)`, `(0,3)`, `(6,1)` → `[2,21,13]`
+- `b2-b`: `(3,1)`, `(4,4)`, `(5,0)` → `[10,32,5]`
+- `b2-c`: `(1,2)`, `(6,4)`, `(6,2)` → `[15,34,20]`
+
+Acuan: `rute = [("east",3), ("north",2), ("west",3), ("north",2), ("east",6), ("south",4), ("west",1)]` disusuri dengan dua `for`, `needs_water()` tiap petak → 21 gerak + 3 siram = 24 aksi/skenario, total 72. Celah diterima: tujuh `while move(arah)` tanpa list juga lulus dalam 34 aksi; batas tetap 34 atas keputusan pengguna.
+
+### B3 — Sampai Mentok (`while`)
+
+Lorong bawah `y=0` (x 0..6) dengan empat cabang buntu ke atas di x=0 (panjang 4), x=2 (2), x=4 (3), x=6 (1). Mulai `(0,0)`. Air 3, batas 52 aksi per skenario, 3 skenario:
+- `b3-a`: `(0,3)`, `(2,2)`, `(6,1)` → `[21,16,13]`
+- `b3-b`: `(0,4)`, `(4,2)`, `(3,0)` → `[28,18,3]`
+- `b3-c`: `(0,1)`, `(4,3)`, `(5,0)` → `[7,25,5]`
+
+Acuan: tiap cabang `while move("north")` (cek air tiap langkah), `while move("south")` kembali, lalu dua kali `move("east")` dengan cek air. Tiap `while` berakhir dengan satu gerak gagal (1 aksi). 14 naik + 14 turun + 6 timur + 3 siram = 37 aksi/skenario, total 111. Solusi panjang-cabang hardcode lebih hemat (29) dan tetap sah.
+
+### B4 — Hitung Langkah (`def` + parameter + `return`)
+
+Baris tengah `y=2` (x 0..5) dengan cabang ke atas dan ke bawah di x=1 (atas 2, bawah 1), x=3 (atas 1, bawah 2), x=5 (atas 2, bawah 2); kolom x=6 terhalang. Mulai `(0,2)`. Air 3, batas 48 aksi per skenario, 3 skenario:
+- `b4-a`: `(1,4)`, `(3,0)`, `(5,1)` → `[29,3,12]`
+- `b4-b`: `(1,1)`, `(3,3)`, `(5,4)` → `[8,24,33]`
+- `b4-c`: `(1,3)`, `(3,1)`, `(5,0)` → `[22,10,5]`
+
+Acuan: `ke_ujung(arah)` memakai `while move(arah)`, menyiram bila kering, dan **mengembalikan** jumlah langkah; `kembali(arah, n)` mundur tepat n langkah. 26 aksi cabang + 5 timur + 3 siram = 34 aksi/skenario, total 102. Pulang dengan `while` naif (naik sampai mentok, turun sampai mentok, lalu ke timur) membuat rover kebablasan ke cabang seberang dan gagal — dibuktikan oleh test. Celah diterima: panjang cabang sama di semua skenario, jadi `for` dengan panjang hardcode tetap sah.
+
+## 17. Puzzle utama P6–P9 dan API baru — 6 Desember 2026
+
+**Status: Diimplementasikan.** Pengguna meminta semua puzzle selesai, termasuk penanaman. Desain dan angka dibuat Claude; Antigravity mereview desain, menulis dialog, dan mereview kode. Semua angka di bawah dibuktikan `waterPuzzleTest` (lihat VERIFICATION §32). Ini menutup R-04 (bagian 8) untuk P6–P9. Ketentuan umum:
+- Peta 7×5, start `(0,0)`, 3 skenario, 1.024 request per skenario.
+- Dinding sama di semua skenario; hanya target yang berubah.
+- Penggunaan konsep tidak dinilai otomatis (sama seperti B1–B4).
+
+**API baru** (pengecualian dari larangan API baru di bagian 3, atas permintaan pengguna):
+
+| Perintah | Puzzle | Biaya dan hasil |
+|---|---|---|
+| `plant()` | P6 | 1 aksi. `True` dan bibit tertanam bila rover di petak tanam kosong; selain itu `False`. |
+| `can_plant()` | P6 | Sensor gratis. `True` di petak tanam yang belum ditanami. |
+| `activate()` | P7–P9 | 1 aksi. `True` bila rover di target yang belum aktif; selain itu `False` tanpa perubahan. |
+| `get_targets()` | P7–P9 | Sensor gratis. List tuple `(x, y)` target yang belum aktif, dalam urutan fixture. |
+| `is_blocked(x, y)` | P9 | Sensor gratis. `True` untuk dinding atau luar peta, termasuk koordinat sangat besar. Argumen bukan bilangan bulat menjadi error. |
+
+Memanggil API di luar puzzle-nya menghasilkan error dan skenario berhenti (juga `harvest()`/`can_harvest()` di P6–P9). Penilaian: sukses bila semua target tanam/aktivasi selesai saat program berakhir normal (`TargetEvaluation`).
+
+Urutan buka: P5 → P6 → P7 → P8 → P9. B1 kini terbuka setelah P6 (sebelumnya P5); B2–B4 tetap berantai dari B1.
+
+### P6 — Rutinitas Perawatan (`def` + parameter, tanam)
+
+```text
+y=4: ooooooo
+y=3: o......
+y=2: ooooooo
+y=1: ......o
+y=0: Roooooo
+```
+
+Tiga bed (`y=0`, `y=2`, `y=4`) disambung `(6,1)` dan `(0,3)`; 23 petak terbuka. Batas 34 aksi. Petak tanam (indeks `y*7+x`):
+- `p6-a`: `[3,19,15,32]`
+- `p6-b`: `[1,6,17,34]`
+- `p6-c`: `[5,14,30,33]`
+
+Acuan: `rawat_bed(arah)` (6 langkah, tanam bila `can_plant()`) + naik 2 langkah. 22 gerak + 4 tanam = 26 aksi per skenario, total 78.
+
+### P7 — Periksa Jalur Pompa (`list` + `tuple`)
+
+Peta terbuka tanpa dinding, batas 26 aksi. Tiga katup per skenario, dalam urutan `get_targets()`:
+- `p7-a`: `(2,3) (5,4) (6,1)`
+- `p7-b`: `(4,0) (1,4) (6,3)`
+- `p7-c`: `(3,2) (0,4) (5,0)`
+
+Acuan: `pergi_ke(tujuan)` memecah tuple lalu bergerak x dulu, kemudian y. Total 16 + 20 + 22 = 58 aksi.
+
+### P8 — Lorong Buntu (`set` + debugging)
+
+```text
+y=4: ...#...
+y=3: .#.#.#.
+y=2: .#...#.
+y=1: .####..
+y=0: R..#...
+```
+
+Pintu keluar: `p8-a (6,4)`, `p8-b (6,0)`, `p8-c (4,4)`. Batas 90 aksi, sehingga DFS benar dengan urutan arah apa pun (24 urutan, maksimum 89 aksi) lulus.
+- Kode awal sengaja ber-bug: tanpa set `dikunjungi`, rover bolak-balik sampai `LIMIT_EXCEEDED` (diuji).
+- Acuan: DFS rekursif dengan set; 27 + 42 + 23 = 92 aksi.
+
+### P9 — Pulihkan Pompa Utama (antrean / BFS)
+
+```text
+y=4: ......#
+y=3: .....#.
+y=2: .##....
+y=1: #......
+y=0: R...#..
+```
+
+Labirin bersiklus, 29 petak terbuka. Pompa: `p9-a (0,4)`, `p9-b (0,2)`, `p9-c (0,3)`. Batas 11 aksi = rute terpendek terpanjang (10) + `activate()`.
+- Peta dipilih dengan pencarian otomatis: untuk ketiga pompa, tidak satu pun dari 24 urutan arah DFS (rekursif atau stack) menemukan rute terpendek. Jadi perencanaan rute harus memakai pencarian melebar (antrean).
+- Acuan: BFS dengan list + indeks dan `is_blocked`, lalu jalan; 11 + 11 + 10 = 32 aksi.
+- Diuji: DFS acuan P8 kehabisan aksi, dan versi acuan dengan stack (`antrean.pop()`) juga kehabisan aksi. Strategi lain sah jika muat batas.
+- Masukan review Antigravity: peta P9 versi pertama tidak punya siklus, sehingga DFS offline juga menemukan rute terpendek. Peta sudah diganti.
+
+**Celah yang tersisa (sama seperti bonus):** pemain bisa membaca peta dari layar lalu menulis rute per skenario dengan `if get_targets() == ...`. Kode yang hanya menghafal skenario pertama gagal di skenario kedua (diuji untuk P6–P9).

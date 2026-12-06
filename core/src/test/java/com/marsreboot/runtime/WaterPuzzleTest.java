@@ -87,10 +87,54 @@ public final class WaterPuzzleTest {
             check(coordinator.view().completed() && coordinator.view().scenariosPassed()==3,"P5 completes after all three scenario replays");
             check(coordinator.view().totalActions()==15 && coordinator.view().totalWaterUsed()==6,"P5 aggregate 15 actions / 6 water");
 
+            // --- P6-P9 (RULES.md section 17): planting, valves, maze, main pump ---
+            check(!coordinator.selectPuzzle(PuzzleDefinition.B1),"B1 stays locked until P6");
+            check(!coordinator.selectPuzzle(PuzzleDefinition.SEVEN),"P7 locked before P6");
+            checkMain(runtime,coordinator,PuzzleDefinition.SIX,23,34,78,"def rawat_bed(arah):\n    for i in range(6):\n        move(arah)\n        if get_pos() in [(3, 0), (5, 2), (1, 2), (4, 4)]:\n            plant()\n\nrawat_bed(\"east\")\nmove(\"north\")\nmove(\"north\")\nrawat_bed(\"west\")\nmove(\"north\")\nmove(\"north\")\nrawat_bed(\"east\")",130);
+            var notSpot=runtime.execute(PuzzleDefinition.SIX,"print(plant())",131,new AtomicBoolean(),()->{});
+            check(notSpot.status()==RunCoordinator.Status.INCOMPLETE && notSpot.output().contains("False")
+                && notSpot.scenarios().get(0).result().snapshot().actionCount()==1,"plant() off a plant spot returns False and costs 1 action");
+            var twice=runtime.execute(PuzzleDefinition.SIX,"move('east')\nmove('east')\nmove('east')\nprint(can_plant(), plant(), can_plant(), plant())",132,new AtomicBoolean(),()->{});
+            check(twice.output().contains("True True False False"),"a plant spot takes one seed, then can_plant() is False: "+twice.output());
+            check(runtime.execute(PuzzleDefinition.FIVE,"plant()",133,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.ERROR,"plant() unavailable outside P6");
+
+            checkMain(runtime,coordinator,PuzzleDefinition.SEVEN,35,26,58,"def pergi_ke(tujuan):\n    tx, ty = tujuan\n    x, y = get_pos()\n    while x < tx:\n        move(\"east\")\n        x += 1\n    while x > tx:\n        move(\"west\")\n        x -= 1\n    while y < ty:\n        move(\"north\")\n        y += 1\n    while y > ty:\n        move(\"south\")\n        y -= 1\n\nfor titik in [(2, 3), (5, 4), (6, 1)]:\n    pergi_ke(titik)\n    activate()",134);
+            var listed=runtime.execute(PuzzleDefinition.SEVEN,"print(get_targets())",135,new AtomicBoolean(),()->{});
+            check(listed.output().contains("[(2, 3), (5, 4), (6, 1)]"),"get_targets() returns tuples in fixture order: "+listed.output());
+            var wrongCell=runtime.execute(PuzzleDefinition.SEVEN,"print(activate())\nprint(len(get_targets()))",136,new AtomicBoolean(),()->{});
+            check(wrongCell.output().contains("False") && wrongCell.output().contains("3"),"activate() off a target returns False and changes nothing");
+            check(runtime.execute(PuzzleDefinition.SEVEN,"is_blocked(1, 1)",137,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.ERROR,"is_blocked() only on P9");
+
+            String p8Exit=PuzzleDefinition.EIGHT.reference().replace("if get_pos() in get_targets():","if get_pos() == (6, 4):");
+            checkMain(runtime,coordinator,PuzzleDefinition.EIGHT,24,90,92,p8Exit,138);
+            var buggy=runtime.execute(PuzzleDefinition.EIGHT,PuzzleDefinition.EIGHT.starter(),139,new AtomicBoolean(),()->{});
+            check(buggy.status()==RunCoordinator.Status.LIMIT_EXCEEDED,"P8 starter without a visited set bounces until the action limit: "+buggy.message());
+            String otherOrder=PuzzleDefinition.EIGHT.reference().replace("[\"north\", \"east\", \"south\", \"west\"]","[\"west\", \"south\", \"east\", \"north\"]");
+            check(!otherOrder.equals(PuzzleDefinition.EIGHT.reference()),"direction order was replaced");
+            check(runtime.execute(PuzzleDefinition.EIGHT,otherOrder,140,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.SUCCESS,"any correct DFS direction order fits the P8 limit");
+
+            String p9Fixed=PuzzleDefinition.NINE.reference().replace("get_targets()[0]","(0, 4)");
+            checkMain(runtime,coordinator,PuzzleDefinition.NINE,29,11,32,p9Fixed,141);
+            String stackPlan=PuzzleDefinition.NINE.reference().replace("x, y = antrean[i]\n        i += 1","x, y = antrean.pop()");
+            check(!stackPlan.equals(PuzzleDefinition.NINE.reference()),"queue was replaced by a stack");
+            check(runtime.execute(PuzzleDefinition.NINE,stackPlan,145,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.LIMIT_EXCEEDED,
+                "planning with a stack (DFS) finds a longer route and runs out of actions on P9");
+            var dfsOnP9=runtime.execute(PuzzleDefinition.NINE,PuzzleDefinition.EIGHT.reference(),142,new AtomicBoolean(),()->{});
+            check(dfsOnP9.status()==RunCoordinator.Status.LIMIT_EXCEEDED,"exploring without a plan runs out of actions on P9: "+dfsOnP9.message());
+            var walls=runtime.execute(PuzzleDefinition.NINE,"print(is_blocked(-1, 0), is_blocked(4, 0), is_blocked(1, 0), is_blocked(1 << 32, 0), is_blocked(10 ** 20, 0))",143,new AtomicBoolean(),()->{});
+            check(walls.output().contains("True True False True True"),"is_blocked() reports outside, wall, open and huge coordinates: "+walls.output());
+            check(runtime.execute(PuzzleDefinition.SIX,"activate()",146,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.ERROR,"activate() unavailable on P6");
+            check(runtime.execute(PuzzleDefinition.SEVEN,"harvest()",147,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.ERROR,"harvest() unavailable on P7");
+            check(runtime.execute(PuzzleDefinition.SIX,"can_harvest()",148,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.ERROR,"can_harvest() unavailable on P6");
+            check(runtime.execute(PuzzleDefinition.NINE,"is_blocked('a', 0)",144,new AtomicBoolean(),()->{}).status()==RunCoordinator.Status.ERROR,"is_blocked() rejects non-integers");
+            for(PuzzleDefinition puzzle:PuzzleDefinition.values()) {
+                if(!puzzle.isBonus()) check(coordinator.isCompleted(puzzle),"main puzzle "+puzzle.code()+" completed");
+            }
+
             // --- B1 Akar Kebun (7x5 root map) ---
             check(PuzzleDefinition.B1.code().equals("B1"),"B1 code is B1, never P6");
             check(PuzzleDefinition.B1.columns()==7 && PuzzleDefinition.B1.rows()==5,"B1 is 7x5");
-            check(coordinator.selectPuzzle(PuzzleDefinition.B1),"P5 unlocks B1 (temporary until P6)");
+            check(coordinator.selectPuzzle(PuzzleDefinition.B1),"P6 unlocks B1");
             check(coordinator.view().scenarioCount()==2 && coordinator.view().scenarioId().equals("b1-a"),"B1 has two scenarios starting with b1-a");
             check(coordinator.view().snapshot().robot().x()==3 && coordinator.view().snapshot().robot().y()==4,"B1 starts at (3,4)");
             check(PuzzleDefinition.B1.fixture().blocked().size()==21,"B1 has 21 blocked tiles and 14 passable root tiles");
@@ -135,11 +179,98 @@ public final class WaterPuzzleTest {
             coordinator.run(PuzzleDefinition.B1.reference());finish(coordinator);
             check(coordinator.view().completed() && coordinator.view().scenariosPassed()==2,"B1 reference completes both scenarios");
             check(coordinator.view().totalActions()==50 && coordinator.view().totalWaterUsed()==4,"B1 aggregate 50 actions / 4 water");
+
+            // --- B2-B4 bonus puzzles (RULES.md section 16) ---
+            check(!coordinator.selectPuzzle(PuzzleDefinition.B3) && !coordinator.selectPuzzle(PuzzleDefinition.B4),"B3/B4 stay locked after B1");
+            checkBonus(runtime,coordinator,PuzzleDefinition.B2,0,0,22,34,72,
+                "kering = [(2, 0), (0, 3), (6, 1)]\n"
+                + "rute = [('east', 3), ('north', 2), ('west', 3), ('north', 2), ('east', 6), ('south', 4), ('west', 1)]\n"
+                + "for arah, langkah in rute:\n    for i in range(langkah):\n        move(arah)\n        if get_pos() in kering:\n            water()",120);
+            // Accepted gap (RULES.md section 16): seven while-loops instead of a list stay within 34 actions.
+            String b2While="for arah in ['east', 'north', 'west', 'north', 'east', 'south', 'west']:\n    while move(arah):\n        if needs_water():\n            water()";
+            var b2WhileRes=runtime.execute(PuzzleDefinition.B2,b2While,121,new AtomicBoolean(),()->{});
+            check(b2WhileRes.status()==RunCoordinator.Status.SUCCESS && b2WhileRes.scenarios().size()==3
+                && b2WhileRes.scenarios().stream().allMatch(s->s.result().snapshot().actionCount()==31),"B2 while-only route passes with 31 actions (accepted): "+b2WhileRes.message());
+            check(!coordinator.selectPuzzle(PuzzleDefinition.B4),"B4 stays locked after B2");
+
+            checkBonus(runtime,coordinator,PuzzleDefinition.B3,0,0,17,52,111,
+                "kering = [(0, 3), (2, 2), (6, 1)]\n"
+                + "for cabang in range(4):\n    while move('north'):\n        if get_pos() in kering:\n            water()\n    while move('south'):\n        pass\n"
+                + "    if cabang < 3:\n        move('east')\n        move('east')",122);
+            // Accepted gap: branch lengths are the same in every scenario, so a hardcoded for-loop is cheaper.
+            String b3Lengths="def periksa():\n    if needs_water():\n        water()\n"
+                + "panjang = [4, 2, 3, 1]\nfor i in range(4):\n    for j in range(panjang[i]):\n        move('north')\n        periksa()\n"
+                + "    for j in range(panjang[i]):\n        move('south')\n    if i < 3:\n        move('east')\n        periksa()\n        move('east')\n        periksa()";
+            var b3LengthsRes=runtime.execute(PuzzleDefinition.B3,b3Lengths,123,new AtomicBoolean(),()->{});
+            check(b3LengthsRes.status()==RunCoordinator.Status.SUCCESS
+                && b3LengthsRes.scenarios().stream().allMatch(s->s.result().snapshot().actionCount()==29),"B3 hardcoded lengths pass with 29 actions (accepted gap)");
+
+            checkBonus(runtime,coordinator,PuzzleDefinition.B4,0,2,16,48,102,
+                "kering = [(1, 4), (3, 0), (5, 1)]\n"
+                + "def ke_ujung(arah):\n    n = 0\n    while move(arah):\n        n += 1\n        if get_pos() in kering:\n            water()\n    return n\n"
+                + "for i in range(3):\n    move('east')\n    for j in range(ke_ujung('north')):\n        move('south')\n    for j in range(ke_ujung('south')):\n        move('north')\n    if i < 2:\n        move('east')",124);
+            // Returning with while alone overshoots into the opposite branch and never reaches the next column.
+            String b4WhileOnly="for i in range(3):\n    move('east')\n    while move('north'):\n        if needs_water():\n            water()\n"
+                + "    while move('south'):\n        if needs_water():\n            water()\n    move('east')";
+            var b4WhileRes=runtime.execute(PuzzleDefinition.B4,b4WhileOnly,125,new AtomicBoolean(),()->{});
+            var b4Stuck=b4WhileRes.scenarios().isEmpty()?null:b4WhileRes.scenarios().get(0).result().snapshot();
+            check(b4WhileRes.status()==RunCoordinator.Status.INCOMPLETE && b4WhileRes.scenarios().size()==1 && b4Stuck!=null
+                && b4Stuck.robot().x()==1 && b4Stuck.robot().y()==1 && b4Stuck.waterUsed()==1 && b4Stuck.actionCount()<=48,
+                "B4 while-only return overshoots south and stays in column 1: "+b4WhileRes.message()+" "+b4Stuck);
+        }
+        try(var lockedBonus=new RunCoordinator(runtime)) {
+            check(!lockedBonus.selectPuzzle(PuzzleDefinition.B2) && !lockedBonus.selectPuzzle(PuzzleDefinition.B3)
+                && !lockedBonus.selectPuzzle(PuzzleDefinition.B4),"B2-B4 locked at start");
         }
         try(var lockedCheck=new RunCoordinator(runtime)) {
             check(!lockedCheck.selectPuzzle(PuzzleDefinition.B1),"B1 locked before P5");
         }
-        System.out.println("PASS: "+checks+" P4-P5 & B1 multi-scenario/runtime/progression assertions.");
+        System.out.println("PASS: "+checks+" P4-P9 & B1-B4 multi-scenario/runtime/progression assertions.");
+    }
+
+
+    /** Shared checks for P6-P9: unlock order, 7x5 map, limits, a scenario-a-only program fails b, reference totals. */
+    private static void checkMain(PythonRuntime runtime,RunCoordinator coordinator,PuzzleDefinition puzzle,int passable,
+            int actionLimit,int referenceActions,String rememberA,long id)throws Exception {
+        String code=puzzle.code().toLowerCase(java.util.Locale.ROOT);
+        check(!puzzle.isBonus() && puzzle.columns()==7 && puzzle.rows()==5,puzzle+" is a 7x5 main puzzle");
+        check(coordinator.selectPuzzle(puzzle),puzzle.prerequisite()+" unlocks "+puzzle);
+        check(coordinator.view().scenarioCount()==3 && coordinator.view().scenarioId().equals(code+"-a"),puzzle+" has three scenarios");
+        check(coordinator.view().snapshot().robot().x()==0 && coordinator.view().snapshot().robot().y()==0,puzzle+" starts at (0,0)");
+        check(35-puzzle.fixture().blocked().size()==passable,puzzle+" passable tiles");
+        check(puzzle.actionLimit()==actionLimit,puzzle+" action limit");
+        var remembered=runtime.execute(puzzle,rememberA,id,new AtomicBoolean(),()->{});
+        check(remembered.status()!=RunCoordinator.Status.SUCCESS && remembered.scenarios().size()==2
+            && remembered.scenarios().get(0).result().status()==RunCoordinator.Status.SUCCESS
+            && remembered.message().contains(code+"-b"),puzzle+" scenario-a-only program passes a then fails b: "+remembered.message());
+        coordinator.run(puzzle.reference());finish(coordinator);
+        check(coordinator.view().completed() && coordinator.view().scenariosPassed()==3,puzzle+" reference completes all scenarios: "+coordinator.view().status()+" "+coordinator.view().message());
+        check(coordinator.view().totalActions()==referenceActions,puzzle+" reference totals "+coordinator.view().totalActions()+" actions");
+        check(puzzle.referenceActions()==referenceActions,puzzle+" referenceActions matches the reference run");
+    }
+    /**
+     * Shared checks for a bonus puzzle: unlocked by the previous one, 7x5 map with the expected
+     * start, passable tiles and action limit; a program that remembers scenario a's dry tiles
+     * fails scenario b; the reference completes all three scenarios with the expected totals.
+     */
+    private static void checkBonus(PythonRuntime runtime,RunCoordinator coordinator,PuzzleDefinition puzzle,int startX,int startY,
+            int passable,int actionLimit,int referenceActions,String rememberA,long id)throws Exception {
+        String code=puzzle.code().toLowerCase(java.util.Locale.ROOT);
+        check(puzzle.isBonus() && puzzle.columns()==7 && puzzle.rows()==5,puzzle+" is a 7x5 bonus puzzle");
+        check(coordinator.selectPuzzle(puzzle),puzzle.prerequisite()+" unlocks "+puzzle);
+        check(coordinator.view().scenarioCount()==3 && coordinator.view().scenarioId().equals(code+"-a"),puzzle+" has three scenarios");
+        check(coordinator.view().snapshot().robot().x()==startX && coordinator.view().snapshot().robot().y()==startY,puzzle+" start");
+        check(35-puzzle.fixture().blocked().size()==passable,puzzle+" passable tiles");
+        check(puzzle.actionLimit()==actionLimit && puzzle.fixture().waterSupply()==3,puzzle+" limits");
+        var remembered=runtime.execute(puzzle,rememberA,id,new AtomicBoolean(),()->{});
+        check(remembered.status()==RunCoordinator.Status.INCOMPLETE && remembered.scenarios().size()==2
+            && remembered.scenarios().get(0).result().status()==RunCoordinator.Status.SUCCESS
+            && remembered.message().contains(code+"-b"),puzzle+" remembered positions pass a then fail b: "+remembered.message());
+        coordinator.run(puzzle.reference());finish(coordinator);
+        check(coordinator.view().completed() && coordinator.view().scenariosPassed()==3,puzzle+" reference completes all scenarios: "+coordinator.view().status());
+        check(coordinator.view().totalActions()==referenceActions && coordinator.view().totalWaterUsed()==9,
+            puzzle+" reference totals "+coordinator.view().totalActions()+" actions / "+coordinator.view().totalWaterUsed()+" water");
+        check(puzzle.referenceActions()==referenceActions,puzzle+" referenceActions matches the reference run");
     }
     private static void check(boolean value,String message){if(!value)throw new AssertionError(message);checks++;}
     private static void finish(RunCoordinator coordinator)throws Exception {await(()->{coordinator.update(.35f,true);return coordinator.view().canRun();});}

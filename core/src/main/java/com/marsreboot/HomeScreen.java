@@ -13,10 +13,13 @@ import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane.ScrollPaneStyle;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
@@ -35,7 +38,9 @@ import com.marsreboot.habitat.HabitatUi;
 import com.marsreboot.habitat.ScoreBackendClient;
 import com.marsreboot.runtime.PuzzleDefinition;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -77,18 +82,23 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
     private final Label boardTitleLabel;
     private final Label boardStatusLabel;
     private final Table leaderboardRows = new Table();
+    private final Map<PuzzleDefinition, TextButton> puzzleTabButtons = new EnumMap<>(PuzzleDefinition.class);
+    private TextButtonStyle tabDefaultStyle;
+    private TextButtonStyle tabActiveStyle;
     private PuzzleDefinition selectedBoardPuzzle = PuzzleDefinition.ONE;
     private final TextButton loginButton;
     private final TextButton registerButton;
     private final TextButton logoutButton;
     private final TextButton startButton;
     private final TextButton replayIntroButton;
+    private final TextButton replayEndingButton;
     private final TextButton motionButton;
     private final TextButton contrastButton;
     private final TextButton previewButton;
     private final TextButton exitButton;
     private TextButton refreshBoardButton;
     private final ExitConfirmationDialog exitDialog;
+    private final ExitConfirmationDialog titleDialog;
     private final ExecutorService backendWorker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "mars-home-backend");
         t.setDaemon(true);
@@ -127,20 +137,30 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         passwordField.setMaxLength(72);
         passwordField.setPasswordMode(true);
         passwordField.setPasswordCharacter('*');
+        if (!scoreBackend.isLoggedIn()) {
+            // Last successful login on this computer: the player only has to press Masuk.
+            SavedLogin.Entry saved = game.savedLogin().load();
+            usernameField.setText(saved.username());
+            passwordField.setText(saved.password());
+        }
 
         loginButton = button("Masuk", ButtonVariant.CYAN);
         registerButton = button("Daftar", ButtonVariant.SLATE);
         logoutButton = button("Keluar akun", ButtonVariant.SLATE);
         startButton = button(">> MULAI MISI <<", ButtonVariant.REBEL);
         replayIntroButton = button("Putar ulang cerita", ButtonVariant.SLATE);
+        replayEndingButton = button("Putar ulang penutup", ButtonVariant.SLATE);
         motionButton = button("", ButtonVariant.SLATE);
         contrastButton = button("", ButtonVariant.SLATE);
         previewButton = button("", ButtonVariant.SLATE);
         exitButton = button("Keluar", ButtonVariant.DANGER);
         exitDialog = createExitDialog();
-        exitButton.addListener(onClick(this::showExitConfirmation));
+        titleDialog = createReturnToTitleDialog();
+        exitButton.addListener(onClick(() -> titleDialog.open(stage)));
 
-        statusLabel = label("Masuk untuk menyimpan skor. Kamu juga bisa bermain sebagai tamu.", MUTED, bodyFont);
+        statusLabel = label(scoreBackend.isLoggedIn()
+                ? "Masuk sebagai " + scoreBackend.getUsername() + "."
+                : "Status: belum masuk (main sebagai tamu).", MUTED, bodyFont);
         statusLabel.setWrap(true);
         boardTitleLabel = label("[ PAPAN SKOR P1 ]", REBEL_GOLD, boldFont);
         boardStatusLabel = label("Tekan Muat Skor untuk melihat pemain teratas.", MUTED, bodyFont);
@@ -153,18 +173,35 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
 
     private enum ButtonVariant { CYAN, REBEL, SLATE, DANGER }
 
+    /** Solid dialog frame, with the page behind it dimmed so nothing reads through. */
+    private WindowStyle dialogStyle() {
+        WindowStyle style = new WindowStyle(boldFont, CYAN,
+                pixelFrame(Color.valueOf("0E1526FF"), CYAN, REBEL_GOLD, 12f));
+        style.stageBackground = box(Color.valueOf("02040AB8"));
+        return style;
+    }
+
     private ExitConfirmationDialog createExitDialog() {
-        WindowStyle windowStyle = new WindowStyle(boldFont, CYAN,
-                pixelFrame(Color.valueOf("0E1526F6"), CYAN, REBEL_GOLD, 12f));
         return new ExitConfirmationDialog(
-                windowStyle,
+                dialogStyle(),
                 new Label.LabelStyle(bodyFont, MUTED),
                 buttonStyle(ButtonVariant.SLATE),
                 buttonStyle(ButtonVariant.DANGER));
     }
 
+    private ExitConfirmationDialog createReturnToTitleDialog() {
+        return ExitConfirmationDialog.returnToTitle(
+                () -> game.showTitle(true),
+                dialogStyle(),
+                new Label.LabelStyle(bodyFont, MUTED),
+                buttonStyle(ButtonVariant.SLATE),
+                buttonStyle(ButtonVariant.DANGER));
+    }
+
+    /** Window X / Alt+F4: confirm, then close the game. */
     @Override
     public void showExitConfirmation() {
+        titleDialog.hide(null);
         exitDialog.open(stage);
     }
 
@@ -233,22 +270,23 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
     private Table makeAccountCard() {
         Table card = card(CYAN);
         card.add(label("[ AKUN PEMAIN ]", CYAN, boldFont)).left().growX().row();
-        Label accountHint = label("Masuk untuk menyimpan hasil. Belum punya akun? Daftar di sini.", MUTED, bodyFont);
+        Label accountHint = label("Masuk untuk menyimpan skor. Belum punya akun? Isi lalu tekan Daftar.", MUTED, bodyFont);
         accountHint.setWrap(true);
         card.add(accountHint).growX().minWidth(0).left().padTop(6f).padBottom(10f).row();
-        card.add(usernameField).growX().height(38f).padBottom(8f).row();
-        card.add(passwordField).growX().height(38f).padBottom(10f).row();
+        card.add(usernameField).growX().minWidth(0).height(40f).padBottom(8f).row();
+        card.add(passwordField).growX().minWidth(0).height(40f).padBottom(12f).row();
 
+        // One 2x2 grid: every account button the same width and height.
         Table accountButtons = new Table();
-        accountButtons.add(loginButton).growX().height(36f).padRight(8f);
-        accountButtons.add(registerButton).growX().height(36f);
+        accountButtons.defaults().growX().uniformX().minWidth(0).height(36f);
+        accountButtons.add(loginButton).padRight(10f).padBottom(10f);
+        accountButtons.add(registerButton).padBottom(10f).row();
+        accountButtons.add(logoutButton).padRight(10f);
+        accountButtons.add(replayIntroButton).row();
+        accountButtons.add(replayEndingButton).colspan(2).padTop(10f);
         card.add(accountButtons).growX().row();
-        Table secondaryButtons = new Table();
-        secondaryButtons.add(logoutButton).growX().uniformX().height(30f).padRight(8f);
-        secondaryButtons.add(replayIntroButton).growX().uniformX().height(30f);
-        card.add(secondaryButtons).growX().padTop(6f).row();
 
-        card.add(statusLabel).growX().minWidth(0).left().padTop(8f).padBottom(8f).row();
+        card.add(statusLabel).growX().minWidth(0).left().padTop(10f).padBottom(10f).row();
         card.add(startButton).growX().height(44f).padBottom(6f).row();
         card.add(label("Tanpa akun? Mulai tetap bisa, skor tidak disimpan.", MUTED, bodyFont))
                 .growX().minWidth(0).left();
@@ -258,6 +296,9 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         logoutButton.addListener(onClick(this::logout));
         startButton.addListener(onClick(game::startMission));
         replayIntroButton.addListener(onClick(game::replayIntro));
+        replayEndingButton.addListener(onClick(() -> {
+            if (game.hasSeenEnding() || game.allPuzzlesDone()) game.replayEnding();
+        }));
         motionButton.addListener(onClick(() -> {
             HabitatUi.setReducedMotion(!HabitatUi.isReducedMotion());
             refreshSettingButtons();
@@ -282,17 +323,53 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         titleRow.add(refreshBoardButton).width(112f).height(30f).right();
         card.add(titleRow).growX().row();
 
+        tabDefaultStyle = buttonStyle(ButtonVariant.SLATE);
+        tabActiveStyle = buttonStyle(ButtonVariant.CYAN);
+
         Table puzzleTabs = new Table();
-        for (PuzzleDefinition puzzle : PuzzleDefinition.values()) {
-            TextButton tab = button(puzzle.code(), ButtonVariant.SLATE);
+        puzzleTabs.left().padBottom(4f);
+        PuzzleDefinition[] puzzles = PuzzleDefinition.values();
+        for (int i = 0; i < puzzles.length; i++) {
+            PuzzleDefinition puzzle = puzzles[i];
+            TextButton tab = new TextButton(puzzle.code(),
+                    puzzle == selectedBoardPuzzle ? tabActiveStyle : tabDefaultStyle);
             tab.addListener(onClick(() -> {
                 selectedBoardPuzzle = puzzle;
                 boardTitleLabel.setText("[ PAPAN SKOR " + puzzle.code() + " ]");
+                refreshBoardTabs();
                 loadLeaderboard();
             }));
-            puzzleTabs.add(tab).growX().height(28f).padRight(4f);
+            puzzleTabButtons.put(puzzle, tab);
+            puzzleTabs.add(tab).width(56f).height(28f).padRight(i < puzzles.length - 1 ? 6f : 0f);
         }
-        card.add(puzzleTabs).growX().padTop(8f).row();
+
+        ScrollPaneStyle tabScrollStyle = new ScrollPaneStyle();
+        tabScrollStyle.hScroll = solidBar(Color.valueOf("152033"), 16f, 6f);
+        tabScrollStyle.hScrollKnob = solidBar(Color.valueOf("2CE8F5AA"), 32f, 6f);
+
+        ScrollPane tabScroll = new ScrollPane(puzzleTabs, tabScrollStyle);
+        tabScroll.setScrollingDisabled(false, true);
+        tabScroll.setFadeScrollBars(false);
+        tabScroll.setOverscroll(false, false);
+        tabScroll.addListener(new InputListener() {
+            @Override
+            public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
+                float delta = Math.abs(amountX) > 0f ? amountX : amountY;
+                tabScroll.setScrollX(tabScroll.getScrollX() + delta * 62f);
+                return true;
+            }
+        });
+
+        TextButton prevTabButton = button("<", ButtonVariant.SLATE);
+        TextButton nextTabButton = button(">", ButtonVariant.SLATE);
+        prevTabButton.addListener(onClick(() -> tabScroll.setScrollX(tabScroll.getScrollX() - 124f)));
+        nextTabButton.addListener(onClick(() -> tabScroll.setScrollX(tabScroll.getScrollX() + 124f)));
+
+        Table tabBar = new Table();
+        tabBar.add(prevTabButton).width(28f).height(28f).top().padRight(6f);
+        tabBar.add(tabScroll).growX().minWidth(0f).height(38f);
+        tabBar.add(nextTabButton).width(28f).height(28f).top().padLeft(6f);
+        card.add(tabBar).growX().minWidth(0f).padTop(8f).row();
 
         card.add(label("10 skor terbaik • jumlah aksi paling sedikit menang", MUTED, bodyFont))
                 .growX().left().padTop(6f).padBottom(8f).row();
@@ -335,23 +412,40 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         accountBusy = true;
         refreshAccountButtons();
         statusLabel.setText("Menghubungi server untuk masuk...");
-        backendWorker.execute(() -> {
-            try {
-                scoreBackend.login(username, password);
-                String signedIn = scoreBackend.getUsername();
-                postUi(() -> {
-                    accountBusy = false;
-                    passwordField.setText("");
-                    statusLabel.setText("Berhasil masuk sebagai " + signedIn + ".");
-                    refreshAccountButtons();
-                });
-            } catch (Exception error) {
-                postUi(() -> {
-                    accountBusy = false;
-                    statusLabel.setText("Gagal masuk: " + ScoreBackendClient.errorMessage(error));
-                    refreshAccountButtons();
-                });
-            }
+        backendWorker.execute(() -> signIn(username, password, "Berhasil masuk sebagai ", "Gagal masuk: "));
+    }
+
+    /**
+     * Runs on the backend worker: logs in, then asks the server whether this account has played
+     * before (it then skips the intro). Mulai Misi stays locked until this finishes, so the mission
+     * never starts as a guest halfway through a login.
+     */
+    private void signIn(String username, String password, String successText, String failureText) {
+        try {
+            scoreBackend.login(username, password);
+        } catch (Exception error) {
+            postUi(() -> {
+                accountBusy = false;
+                statusLabel.setText(failureText + ScoreBackendClient.errorMessage(error));
+                refreshAccountButtons();
+            });
+            return;
+        }
+        String signedIn = scoreBackend.getUsername();
+        boolean hasProgress = false;
+        try {
+            hasProgress = !scoreBackend.getCompletedPuzzles().isEmpty();
+        } catch (Exception progressError) {
+            // Unknown progress: the per-account flag on this device decides.
+        }
+        boolean playedBefore = hasProgress;
+        postUi(() -> {
+            game.recordAccountProgress(signedIn, playedBefore);
+            game.savedLogin().remember(signedIn, password);
+            accountBusy = false;
+            passwordField.setText("");
+            statusLabel.setText(successText + signedIn + ".");
+            refreshAccountButtons();
         });
     }
 
@@ -371,18 +465,16 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         backendWorker.execute(() -> {
             try {
                 scoreBackend.register(username, password);
-                postUi(() -> {
-                    accountBusy = false;
-                    statusLabel.setText("Akun berhasil dibuat. Sekarang tekan Masuk.");
-                    refreshAccountButtons();
-                });
             } catch (Exception error) {
                 postUi(() -> {
                     accountBusy = false;
                     statusLabel.setText("Gagal daftar: " + ScoreBackendClient.errorMessage(error));
                     refreshAccountButtons();
                 });
+                return;
             }
+            // A new account is signed in at once, so Mulai Misi plays the intro for it.
+            signIn(username, password, "Akun dibuat. Kamu masuk sebagai ", "Akun dibuat, tapi gagal masuk: ");
         });
     }
 
@@ -395,6 +487,8 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
             try {
                 scoreBackend.logout();
                 postUi(() -> {
+                    // Leaving the account on purpose: keep the name, forget the password.
+                    game.savedLogin().forgetPassword();
                     accountBusy = false;
                     statusLabel.setText("Kamu sudah keluar dari akun.");
                     refreshAccountButtons();
@@ -459,7 +553,14 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         logoutButton.setDisabled(!loggedIn || accountBusy);
         usernameField.setDisabled(loggedIn || accountBusy);
         passwordField.setDisabled(loggedIn || accountBusy);
-        startButton.setText(loggedIn ? ">> MULAI MISI (" + scoreBackend.getUsername() + ") <<" : ">> MULAI MISI <<");
+        // Locked while an account request runs: starting then would count as a guest.
+        startButton.setDisabled(accountBusy);
+        startButton.setText(accountBusy ? "Tunggu, menghubungi server..."
+                : loggedIn ? ">> MULAI MISI (" + scoreBackend.getUsername() + ") <<" : ">> MULAI MISI <<");
+        // The ending is a reward: it can be replayed once it was watched or every puzzle is done.
+        boolean endingSeen = game.hasSeenEnding() || game.allPuzzlesDone();
+        replayEndingButton.setDisabled(!endingSeen || accountBusy);
+        replayEndingButton.setText(endingSeen ? "Putar ulang penutup" : "Penutup: selesaikan semua puzzle");
     }
 
     private void refreshSettingButtons() {
@@ -617,6 +718,19 @@ public final class HomeScreen extends ScreenAdapter implements ExitConfirmationH
         Label label = new Label(text, style);
         label.setAlignment(Align.left);
         return label;
+    }
+
+    private void refreshBoardTabs() {
+        for (Map.Entry<PuzzleDefinition, TextButton> entry : puzzleTabButtons.entrySet()) {
+            entry.getValue().setStyle(entry.getKey() == selectedBoardPuzzle ? tabActiveStyle : tabDefaultStyle);
+        }
+    }
+
+    private Drawable solidBar(Color color, float minWidth, float minHeight) {
+        Drawable drawable = box(color);
+        drawable.setMinWidth(minWidth);
+        drawable.setMinHeight(minHeight);
+        return drawable;
     }
 
     private Drawable box(Color color) {

@@ -1,0 +1,155 @@
+{
+  "B2": {
+    "before": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "curious",
+        "text": "Lorong sektor ini berkelok panjang tanpa cabang. Kita harus patroli dari awal sampai ujung."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Benar. Ada {scenarios} skenario dengan letak petak kering berbeda. Air tersedia {water} unit per skenario."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "worried",
+        "text": "Kalau menulis perintah gerak satu per satu, kodenya bakal panjang sekali. Batas geraknya berapa?"
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Batasnya {actions} aksi per skenario. Jangan lupa cek needs_water() di setiap petak yang dilewati."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Aku bisa menyimpan daftar rute ke dalam list, lalu menyusurinya secara otomatis memakai perulangan for!"
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Rencana yang rapi. Begitu rutenya tersimpan di list, saya tinggal ikut jalur dan menyiram yang kering."
+      }
+    ],
+    "after": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Patroli lorong selesai! Semua petak kering di tiap skenario berhasil tersiram."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Menyimpan arah di list membuat jalur panjang jauh lebih mudah dibaca dan diubah."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Keren! Sekarang kita siap masuk ke lorong bercabang berikutnya."
+      }
+    ]
+  },
+  "B3": {
+    "before": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "curious",
+        "text": "Dari lorong bawah ada empat cabang buntu mengarah ke utara, dan panjang setiap cabang berbeda-beda."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Kita harus memeriksa {scenarios} skenario. Air tetap {water} unit dan batasnya {actions} aksi per skenario."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "confused",
+        "text": "Repot kalau harus menghitung panjang tiap cabang satu per satu. Apalagi petak kering juga bisa di lorong bawah."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "alert",
+        "text": "Ingat, move() mengembalikan True saat berhasil dan False saat menabrak dinding. Tabrakan tetap memakai 1 aksi."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Kalau begitu aku bisa pakai while! Maju ke utara sampai mentok, lalu mundur ke selatan sampai balik ke lorong bawah."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Tepat sekali. Pastikan needs_water() dicek di sepanjang cabang maupun lorong bawah saat berpindah ke timur."
+      }
+    ],
+    "after": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Berhasil! Semua cabang buntu dan lorong bawah beres tanpa perlu menghitung panjang cabang."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Perulangan while sangat berguna saat kita ingin terus bergerak sampai kondisi tertentu berhenti."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Satu sektor bonus lagi di depan. Ayo kita lihat tantangannya!"
+      }
+    ]
+  },
+  "B4": {
+    "before": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "shocked",
+        "text": "Wah, lorong utama sekarang di tengah, dan cabangnya memanjang ke utara sekaligus ke selatan!"
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "alert",
+        "text": "Hati-hati. Kalau saya pulang dari cabang utara memakai while saja, saya bisa kebablasan masuk ke cabang selatan."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "worried",
+        "text": "Padahal ada {scenarios} skenario yang harus lulus, dengan {water} unit air dan batas {actions} aksi per skenario."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Petak kering bisa muncul di ujung maupun di tengah cabang. Kita harus tahu persis berapa langkah untuk kembali ke tengah."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Aku mengerti! Fungsi def yang maju ke ujung bisa menghitung langkahnya, lalu mengirim angka itu lewat return."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Cerdas. Dengan jumlah langkah dari return, fungsi kedua bisa mundur tepat sampai lorong tengah tanpa kebablasan."
+      }
+    ],
+    "after": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Tepat di lorong tengah setiap kali kembali! Semua cabang atas dan bawah tersiram rapi."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Mengembalikan nilai lewat return membuat satu fungsi bisa bekerja sama dengan fungsi lain secara presisi."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Semua misi bonus B2 sampai B4 tuntas. Rover kita makin siap menghadapi tantangan utama berikutnya!"
+      }
+    ]
+  }
+}

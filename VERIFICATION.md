@@ -441,3 +441,67 @@ Branch `abdiel/gabungan-cutscene-ui` (dasar `66bc4df`, perubahan belum di-commit
 | Inspeksi visual PNG langsung (`lwjgl3/build/reports/puzzle/`) | **DIPERIKSA**: `p1-mission-before.png` (1280×720), `mission-map-900x600.png`, `mission-map-640x480.png` (guliran rapi, tombol Tutup selalu terlihat); `b1-start.png`, `b1-success.png` (peta akar 7×5, 6 tab muat, 50 aksi/4 air); `p1-success.png` s.d. `p5-success.png` (tampilan P1–P5 utuh, `+1 PANEN` P2/P3 tepat di petak 4 kolom) | Gambar diam otomatis; belum playtest manusia, drag/scroll fisik, atau komputer kedua. |
 
 Catatan desain yang dikonfirmasi (tidak diubah tanpa keputusan tim): solusi acuan P4 juga lulus P5. Belum dilakukan: review tim terhadap rincian B1, playtest manusia, `bundleWindows`, komputer kedua, serta commit/push.
+
+## 27. Layar judul baru dan alur Keluar ke layar judul — 6 Desember 2026
+
+| Pemeriksaan | Hasil | Batas |
+|---|---|---|
+| `:core:titleTest` (`TitleSequenceTest`) | **PASS, 40 pemeriksaan**: urutan fade/kamera/lampu/logo/cerita/menu, ketikan per baris, lewati ke menu, kembali dari game langsung menu, Kurangi Animasi, fade keluar sekali | Tanpa OpenGL. |
+| `:lwjgl3:titleDesktopTest` | **PASS**: Enter saat pembukaan melewati tanpa memulai; Mulai memanggil start tepat sekali setelah fade; versi kembali-dari-game langsung menu; Bawah memilih Keluar; Keluar dan `showExitConfirmation()` membuka konfirmasi; Esc membatalkan; Keluar menutup tepat sekali | OpenGL nyata, 960×600, input lewat `InputProcessor`. |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | **PASS (exit 0)**: semua suite core dan desktop di atas termasuk habitat desktop 59 dan puzzle desktop 183 | Satu mesin Windows. |
+| Inspeksi PNG `lwjgl3/build/reports/puzzle/title-{intro,logo,story,menu,return,confirm}.png` | **DIPERIKSA**: logo terungkap dengan kursor, cerita terbaca, menu dan dialog tidak bertumpuk | Masih aset cadangan (gambar Antigravity belum dibuat). |
+
+Belum diuji: tombol Keluar Home/Habitat → dialog → layar judul pada game yang berjalan (tidak ada test otomatis Home), playtest manusia, jendela besar/fullscreen, audio blip.
+
+## 28. Perapian layar judul, dialog Keluar, panel login, dan BGM judul — 6 Desember 2026
+
+| Pemeriksaan | Hasil | Batas |
+|---|---|---|
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | **PASS (exit 0)**: semua suite core dan desktop, termasuk title sequence 40, title desktop, cutscene desktop 28 (1280×720 dan 960×600) | Satu mesin Windows. |
+| PNG `lwjgl3/build/reports/puzzle/title-{menu,return}.png` | **DIPERIKSA**: logo turun, kolom logo–cerita–menu rapat, tombol berbingkai tidak menabrak astronaut/rover/outpost | Aset judul masih cadangan; 960×600 saja. |
+| PNG `lwjgl3/build/reports/cutscene/{1280x720,960x600}/home*.png` | **DIPERIKSA**: judul dialog di dalam bingkai, isi dialog solid, layar belakang gelap; tombol akun 2×2 seragam, placeholder sandi utuh | Dialog Habitat tidak di-screenshot. |
+| BGM `assets/audio/title/music_title.wav` | Dibuat (1,4 MB, 32 s, mono 22,05 kHz); kode memuat tanpa error di test | **Belum didengar manusia**; test membisukan suara. |
+
+## 29. Cutscene awal per akun — 6 Desember 2026
+
+| Pemeriksaan | Hasil | Batas |
+|---|---|---|
+| `:core:introRecordTest` | **PASS, 8 pemeriksaan**: tamu baru melihat; akun baru tetap melihat walau tamu sudah; akun yang sudah menonton dilewati; akun lain di perangkat sama tetap melihat; kunci tamu lama dipertahankan | Tanpa OpenGL/server. |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | **PASS (exit 0)**, termasuk `cutsceneDesktopTest` (tamu: misi pertama memutar intro, misi kedua langsung) | Login ke server sungguhan dan deteksi skor server belum diuji. |
+| Perbaikan Daftar → langsung masuk, Mulai Misi terkunci saat login (`HomeScreen`) | `verifyDesktopDemo --offline --continue` **PASS** | Tidak ada test otomatis login ke server; perlu dicoba manual dengan akun baru. |
+
+## 30. Puzzle bonus B2–B4 — 6 Desember 2026
+
+| Pemeriksaan | Hasil | Batas |
+|---|---|---|
+| `:core:waterPuzzleTest` | **PASS, 101 asersi**: urutan buka B1→B2→B3→B4 (dan terkunci sebelum prasyarat), peta/start/petak lorong/batas, hafalan `-a` gagal `-b`, acuan 72/111/102 aksi dan 9 air, celah yang diterima (B2 `while` 31 aksi, B3 hardcode 29 aksi), B4 `while` naif macet di `(1,1)` | Konsep `list`/`while`/`def` tidak dinilai otomatis (sama seperti B1). |
+| `:core:dialogueTest` | **PASS, 6298 asersi** setelah satu mood draf agy diperbaiki (ASTRONAUT `confused` → `worried`) | Dialog belum dibaca/dimainkan manusia. |
+| `:lwjgl3:puzzleDesktopTest` | **PASS, 210 asersi**: B2–B4 dengan CPython asli dan OpenGL, judul `bN.py`, tab muat di lebar 270 | Batas waktu fase bonus dinaikkan ke 150 detik karena replay. |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | Semua task **PASS** kecuali `slowServerDesktopTest` (asumsi 2 air/skenario di test). Setelah test itu diperbaiki, `:lwjgl3:slowServerDesktopTest` dijalankan sendiri: **PASS, 9 skor** ke server tiruan | `verifyDesktopDemo` penuh belum diulang setelah perbaikan satu file test itu. |
+| PNG `lwjgl3/build/reports/puzzle/b2-start.png`, `b4-success.png` | **DIPERIKSA**: tab dua baris (B3/B4 terkunci saat B2), lorong B2 terlihat; B4 selesai 102 aksi/9 air | `b3-*` dan `b2-success`/`b4-start` dibuat tetapi tidak dibuka. |
+| Review diff Antigravity | 0 bug, 5 saran; semua dipakai (lihat `docs/mars/bonus/agy/review-b2-b4.md`), termasuk perbaikan badge "BIO-DOME P0" untuk bonus | Review berbasis teks diff, tanpa menjalankan kode. |
+| Skor B2–B4 ke server Railway | **Belum diperiksa** | Server deploy belum terbukti sama dengan kode repo. |
+
+## 31. Ingat akun di Home dan kunci jawaban — 6 Desember 2026
+
+| Pemeriksaan | Hasil | Batas |
+|---|---|---|
+| `:core:savedLoginTest` | **PASS, 7 pemeriksaan**: kosong sebelum login pertama; nama + sandi kembali setelah restart; sandi tidak tersimpan sebagai teks biasa; login terbaru menggantikan yang lama; Keluar akun menyimpan nama dan menghapus sandi; nilai rusak tidak membuat crash | Sandi hanya di-Base64, **bukan enkripsi**. |
+| `cutsceneDesktopTest` (1280×720, 960×600) | **PASS, 29 asersi**: Home mengisi nama dan sandi yang diingat; `home.png` diperiksa (960×600) | Login ke server sungguhan tidak diuji otomatis. |
+| `:core:answerKeyTest` | **PASS, 9**: setiap kode di `docs/mars/KUNCI_JAWABAN.md` sama persis dengan `reference()` dan baris ringkasannya ada | — |
+| `.\gradlew.bat verifyDesktopDemo --offline --continue` | **PASS (exit 0)**, semua task termasuk `slowServerDesktopTest` 9 skor, `waterPuzzleTest` 101, `puzzleDesktopTest` 210 | Test backend tidak dijalankan (kode backend tidak diubah). |
+
+## 32. Bar penjemputan dan cutscene penutup — 6 Desember 2026
+
+| Pemeriksaan | Hasil | Batas |
+|---|---|---|
+| `:core:rescueProgressTest` | **PASS, 12**: total bar = jumlah `PuzzleDefinition`, pecahan, label penuh; `EndingTrigger` menunggu 2 dtk tenang (dengan batas 0,1 dtk per frame), reset saat sibuk, hanya sekali | Tidak menguji tampilan |
+| `:core:introRecordTest` | **PASS, 13**: flag penutup per akun/tamu, terpisah dari intro, dan berbeda untuk jumlah puzzle berbeda (9 vs 13) | — |
+| `:core:cutsceneTest` | **PASS, 1917**: `intro.json` dan `ending.json` (6 shot, 65–85 dtk, semua file ada, glyph tercakup, waktu baca subtitle, shot terakhir `credits`) | Tidak menilai kualitas visual atau suara |
+| `:lwjgl3:endingDesktopTest` (960×600 dan 1280×720) | **PASS, 217 asersi** per ukuran, OpenGL nyata: screenshot tiap shot; bar `1/<total>` lalu "SIAP MENJEMPUT"; penutup diputar otomatis dari habitat, kembali ke habitat, tidak terulang; putar ulang dari Home kembali ke Home | Screenshot `reunion` dan `descent` dilihat langsung (kaki kru sempat tertutup kotak subtitle, sudah dinaikkan). Suara dimatikan; frame bar saat animasi tidak diperiksa. Selesai puzzle sungguhan (Python) tidak dijalankan: progres diisi lewat penyimpanan lokal. |
+
+Review kode oleh agy ada di `docs/mars/ending/agy/review-ending.md`. Tidak dijalankan: `verifyDesktopDemo` penuh, test backend, playtest manusia.
+
+## 33. Font terminal dapat diatur (6 Des 2026)
+
+Dijalankan: `:core:codeFontTest` (PASS 21) dan `:lwjgl3:fontDesktopTest` 1280x720 (PASS 16, OpenGL asli; ukuran, batas, seleksi, teks Misi, penyimpanan). Tidak diuji: Ctrl+roda dan Ctrl+tombol asli, resolusi lain, review diff oleh agy.

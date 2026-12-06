@@ -1,7 +1,9 @@
 package com.marsreboot.robot;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -19,7 +21,13 @@ public final class RobotSimulation {
     public record Fixture(int width, int height, Position start,
                           Map<Position, Crop> crops, Set<Position> blocked,
                           Set<Position> harvestTargets, int actionLimit, int apiCallLimit,
-                          Set<Position> waterTargets, int waterSupply) {
+                          Set<Position> waterTargets, int waterSupply,
+                          Set<Position> plantTargets, List<Position> activateTargets) {
+        public Fixture(int width,int height,Position start,Map<Position,Crop> crops,Set<Position> blocked,
+                       Set<Position> harvestTargets,int actionLimit,int apiCallLimit,
+                       Set<Position> waterTargets,int waterSupply) {
+            this(width,height,start,crops,blocked,harvestTargets,actionLimit,apiCallLimit,waterTargets,waterSupply,Set.of(),List.of());
+        }
         public Fixture(int width,int height,Position start,Map<Position,Crop> crops,Set<Position> blocked,
                        Set<Position> harvestTargets,int actionLimit,int apiCallLimit) {
             this(width,height,start,crops,blocked,harvestTargets,actionLimit,apiCallLimit,Set.of(),0);
@@ -30,6 +38,11 @@ public final class RobotSimulation {
             blocked = Set.copyOf(blocked);
             harvestTargets = Set.copyOf(harvestTargets);
             waterTargets = Set.copyOf(waterTargets);
+            plantTargets = Set.copyOf(plantTargets);
+            activateTargets = List.copyOf(activateTargets);
+            if (Set.copyOf(activateTargets).size() != activateTargets.size()) {
+                throw new IllegalArgumentException("Activation targets must be distinct.");
+            }
             if (waterSupply < 0) throw new IllegalArgumentException("Water supply cannot be negative.");
             if (width <= 0 || height <= 0 || actionLimit <= 0 || apiCallLimit <= 0) {
                 throw new IllegalArgumentException("Dimensions and limits must be positive.");
@@ -47,8 +60,18 @@ public final class RobotSimulation {
                     throw new IllegalArgumentException("Crop must be inside a passable cell.");
                 }
             }
-            if (harvestTargets.isEmpty() == waterTargets.isEmpty()) {
-                throw new IllegalArgumentException("Fixture needs exactly one goal: harvest or watering.");
+            int goals = (harvestTargets.isEmpty() ? 0 : 1) + (waterTargets.isEmpty() ? 0 : 1)
+                + (plantTargets.isEmpty() ? 0 : 1) + (activateTargets.isEmpty() ? 0 : 1);
+            if (goals != 1) {
+                throw new IllegalArgumentException("Fixture needs exactly one goal: harvest, watering, planting or activation.");
+            }
+            for (Position position : plantTargets) {
+                if (!inside(position,width,height) || blocked.contains(position) || crops.containsKey(position))
+                    throw new IllegalArgumentException("Plant target must be an empty passable cell.");
+            }
+            for (Position position : activateTargets) {
+                if (!inside(position,width,height) || blocked.contains(position))
+                    throw new IllegalArgumentException("Activation target must be inside a passable cell.");
             }
             for (Position position : waterTargets) {
                 if (!inside(position,width,height) || blocked.contains(position))
@@ -92,6 +115,8 @@ public final class RobotSimulation {
     private final Map<Position, Crop> crops = new HashMap<>();
     private final Set<Position> remainingTargets = new HashSet<>();
     private final Set<Position> dryCells = new HashSet<>();
+    /** Activation targets still waiting, in fixture order (get_targets() returns them in this order). */
+    private final List<Position> pendingActivations = new ArrayList<>();
     private int waterRemaining, waterUsed;
     private Position robot;
     private int actionCount;
@@ -165,6 +190,50 @@ public final class RobotSimulation {
         return true;
     }
 
+    /** Plants a seed on a plant target that is still empty. */
+    public boolean plant() {
+        beginCall(); chargeAction();
+        if (!fixture.plantTargets().contains(robot) || !remainingTargets.contains(robot)) {
+            message = fixture.plantTargets().contains(robot) ? "Petak ini sudah ditanami." : "Bukan petak tanam.";
+            return false;
+        }
+        crops.put(robot, Crop.YOUNG);
+        remainingTargets.remove(robot);
+        message = "Bibit ditanam.";
+        return true;
+    }
+
+    /** True on a plant target that has no seed yet. Free sensor. */
+    public boolean canPlant() {
+        beginCall();
+        return fixture.plantTargets().contains(robot) && remainingTargets.contains(robot);
+    }
+
+    /** Activates the valve, door or pump under the rover. */
+    public boolean activate() {
+        beginCall(); chargeAction();
+        if (!pendingActivations.remove(robot)) {
+            message = fixture.activateTargets().contains(robot) ? "Target ini sudah aktif." : "Tidak ada yang bisa diaktifkan di sini.";
+            return false;
+        }
+        remainingTargets.remove(robot);
+        message = "Target diaktifkan.";
+        return true;
+    }
+
+    /** Activation targets not yet activated, in fixture order. Free sensor. */
+    public List<Position> getTargets() {
+        beginCall();
+        return List.copyOf(pendingActivations);
+    }
+
+    /** True for a wall or a cell outside the map. Free sensor. */
+    public boolean isBlocked(int x, int y) {
+        beginCall();
+        Position position = new Position(x, y);
+        return !inside(position, fixture.width(), fixture.height()) || fixture.blocked().contains(position);
+    }
+
     public Position getPos() {
         beginCall();
         return robot;
@@ -175,7 +244,10 @@ public final class RobotSimulation {
 
     /** Puzzle policy is evaluated only on normal completion; failed young harvests remain charged. */
     public Snapshot finish(boolean rejectYoungHarvest) {
-        EvaluationStrategy goals = fixture.waterTargets().isEmpty() ? new HarvestEvaluation() : new IrrigationEvaluation();
+        EvaluationStrategy goals = !fixture.waterTargets().isEmpty() ? new IrrigationEvaluation()
+            : !fixture.plantTargets().isEmpty() ? TargetEvaluation.planting()
+            : !fixture.activateTargets().isEmpty() ? TargetEvaluation.activation()
+            : new HarvestEvaluation();
         return finish(rejectYoungHarvest ? new MatureHarvestEvaluation(goals) : goals);
     }
 
@@ -197,6 +269,9 @@ public final class RobotSimulation {
         remainingTargets.clear();
         remainingTargets.addAll(fixture.harvestTargets());
         remainingTargets.addAll(fixture.waterTargets());
+        remainingTargets.addAll(fixture.plantTargets());
+        remainingTargets.addAll(fixture.activateTargets());
+        pendingActivations.clear(); pendingActivations.addAll(fixture.activateTargets());
         dryCells.clear(); dryCells.addAll(fixture.waterTargets());
         waterRemaining = fixture.waterSupply(); waterUsed = 0;
         actionCount = apiCallCount = moveCount = harvestCount = invalidHarvestCount = 0;

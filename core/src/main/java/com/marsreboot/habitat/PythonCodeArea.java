@@ -50,6 +50,22 @@ final class PythonCodeArea extends TextArea {
 
     int activeLine() { return activeLine; }
 
+    private java.util.function.IntConsumer fontStep;
+
+    /** Ctrl + / - / 0 call this with +1, -1 or 0 (reset) while the editor has the keyboard focus. */
+    void setFontStepHandler(java.util.function.IntConsumer handler) { fontStep = handler; }
+
+    /** Lays the text out again after the style's font changed size; text, caret and selection stay. */
+    void fontChanged() {
+        int anchor = selectionStart, caret = cursor;
+        boolean selected = hasSelection;
+        setStyle(getStyle());
+        updateDisplayText();
+        calculateOffsets();
+        if (selected) setSelection(anchor, caret);
+        else setCursorPosition(caret);
+    }
+
     /** Highlights a 1-based source line and keeps it visible; 0 clears it and gives an untouched caret back. */
     void setActiveLine(int line) {
         if (line == activeLine) return;
@@ -162,7 +178,18 @@ final class PythonCodeArea extends TextArea {
 
     @Override protected InputListener createInputListener() {
         return new TextAreaListener() {
+            @Override public boolean keyDown(InputEvent event,int keycode) {
+                // AltGr arrives as Ctrl+Alt on some Windows layouts; it must not change the font.
+                if(fontStep!=null && hasKeyboardFocus() && UIUtils.ctrl() && !UIUtils.alt()) {
+                    int direction=CodeFontSize.keyDirection(keycode);
+                    if(direction!=CodeFontSize.NONE) { fontStep.accept(direction); return true; }
+                }
+                return super.keyDown(event,keycode);
+            }
             @Override public boolean keyTyped(InputEvent event,char character) {
+                // The same keys also type a character; with Ctrl they only change the font.
+                if(fontStep!=null && hasKeyboardFocus() && UIUtils.ctrl() && !UIUtils.alt()
+                    && (character=='-'||character=='+'||character=='='||character=='0'||character==0x1F)) return true;
                 if(isDisabled() || !hasKeyboardFocus())return super.keyTyped(event,character);
                 var edit=PythonEditing.edit(text,hasSelection?selectionStart:cursor,cursor,character,UIUtils.shift());
                 if(edit==null)return super.keyTyped(event,character);

@@ -151,7 +151,7 @@ construo {
   jlink {
     guessModulesFromJar.set(false)
     // You may need to add more modules, as needed.
-    modules.addAll("java.base", "java.management", "java.desktop", "jdk.unsupported")
+    modules.addAll("java.base", "java.management", "java.desktop", "java.net.http", "jdk.crypto.ec", "jdk.unsupported")
   }
 
   targets.configure {
@@ -276,6 +276,17 @@ tasks.register('bundleWindows', Zip) {
   from(rootProject.file('distribution/windows'))
 }
 
+tasks.register('bundleWindowsExe', Zip) {
+  group = 'distribution'
+  description = 'Builds a self-contained Windows x64 ZIP with MarsReboot.exe, bundled Java 21 JRE, and private CPython.'
+  dependsOn tasks.named('roastWinX64'), tasks.named('preparePython')
+  archiveFileName = "MarsReboot-${projectVersion}-windows-x64-exe.zip"
+  destinationDirectory = layout.buildDirectory.dir('distributions')
+  from(layout.buildDirectory.dir('construo/winX64/roast'))
+  from(pythonDirectory) { into 'runtime/python' }
+  from(pythonManifest) { into 'runtime' }
+}
+
 tasks.register('titleDesktopTest', JavaExec) {
   group = 'verification'
   dependsOn testClasses
@@ -340,6 +351,38 @@ tasks.register('slowServerDesktopTest', JavaExec) {
   classpath = sourceSets.test.runtimeClasspath
   mainClass = 'com.marsreboot.habitat.SlowServerDesktopCheck'
   workingDir = rootProject.file('assets')
+  systemProperty 'mars.pythonDir', pythonDirectory.get().asFile.absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
+}
+
+// Ending cutscene and rescue bar in a real window: screenshots, habitat -> ending -> habitat, Home replay.
+['960x600', '1280x720'].each { size ->
+  tasks.register("endingDesktopTest${size}", JavaExec) {
+    group = 'verification'
+    dependsOn testClasses, tasks.named('preparePython')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.marsreboot.EndingDesktopCheck'
+    workingDir = rootProject.file('assets')
+    args size.split('x')
+    systemProperty 'mars.reportDir', layout.buildDirectory.dir('reports/ending').get().asFile.absolutePath
+    systemProperty 'mars.pythonDir', pythonDirectory.get().asFile.absolutePath
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
+  }
+}
+tasks.register('endingDesktopTest') {
+  group = 'verification'
+  dependsOn 'endingDesktopTest960x600', 'endingDesktopTest1280x720'
+}
+
+// Adjustable terminal font in a real window: sizes, limits, selection, Mission/Output text, saved setting.
+tasks.register('fontDesktopTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses, tasks.named('preparePython')
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.habitat.CodeFontDesktopCheck'
+  workingDir = rootProject.file('assets')
+  args '1280', '720'
+  systemProperty 'mars.reportDir', layout.buildDirectory.dir('reports/font').get().asFile.absolutePath
   systemProperty 'mars.pythonDir', pythonDirectory.get().asFile.absolutePath
   jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
 }

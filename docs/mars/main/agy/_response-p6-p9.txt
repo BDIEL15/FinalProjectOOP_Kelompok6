@@ -1,0 +1,305 @@
+## DIALOG
+```json
+{
+  "SIX": {
+    "before": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Irigasi akhirnya lancar. Sekarang kita tanam bibit baru di tiga jalur rumah kaca sebelum cadangan habis."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Ada tiga bed sejajar yang saling tersambung. Tiap skenario punya {targets} petak tanam berbeda."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "tired",
+        "text": "Kalau ditulis satu per satu untuk tiga jalur, kodenya bakal panjang sekali dan rawan salah ketik."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Gunakan def dengan parameter arah! Cek petak pakai can_plant() yang gratis, lalu tanam dengan plant()."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "curious",
+        "text": "Jadi satu fungsi bisa dipakai berulang ke kanan maupun ke kiri, lalu naik ke bed berikutnya?"
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "alert",
+        "text": "Benar. Kode harus lulus {scenarios} skenario dengan batas {actions} aksi per skenario."
+      }
+    ],
+    "after": [
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Semua bibit sudah tertanam rapi di ketiga bed. Sensor tanah mulai menunjukkan kelembapan stabil."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Dengan def berparameter, rutinitas panjang jadi jauh lebih ringkas dan mudah diubah."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "worried",
+        "text": "Tapi tekanan air utama mendadak turun. Kita harus memeriksa jalur pompa di luar rumah kaca."
+      }
+    ]
+  },
+  "SEVEN": {
+    "before": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "worried",
+        "text": "Tekanan pipa melemah di beberapa katup distribusi. Kita harus mengaktifkan semuanya secara berurutan."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Area ini terbuka 7x5. Panggil get_targets() untuk mendapat list berisi {targets} koordinat tuple (x, y)."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "curious",
+        "text": "Bagaimana aku tahu rover harus bergerak ke arah mana untuk mencapai tiap koordinat itu?"
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Bandingkan posisi sekarang dari get_pos() dengan target tuple, lalu jalankan activate() saat tiba."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Oke, aku bisa buat fungsi bantu menuju satu titik, lalu ulangi untuk seluruh isi list target."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "alert",
+        "text": "Letak katup berubah di semua {scenarios} skenario. Pastikan selesai dalam batas {actions} aksi."
+      }
+    ],
+    "after": [
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Seluruh katup distribusi aktif. Aliran pipa utama kembali mengalir menuju ruang pompa."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Bagus! Membaca koordinat tuple dan list membuat navigasi jauh lebih fleksibel."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "alert",
+        "text": "Peringatan: lorong menuju ruang pompa penuh sekat buntu dan peta dindingnya rusak."
+      }
+    ]
+  },
+  "EIGHT": {
+    "before": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "shocked",
+        "text": "Sensor peta dinding mati total! Lorong ini seperti labirin dan kita tidak bisa melihat sekatnya."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "confused",
+        "text": "Aku sudah coba menjalankan kode penjelajah yang ada, tapi aku malah bolak-balik di tempat yang sama!"
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "curious",
+        "text": "Pantas saja aksi langsung habis. Sepertinya kode awalnya punya bug karena tidak mencatat jejak."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Gunakan set untuk menyimpan koordinat yang sudah dikunjungi agar aku tidak mengulang petak lama."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Kalau mentok, rover harus mundur dan coba arah lain sampai tiba di pintu keluar lalu activate()."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "alert",
+        "text": "Pintu keluar pindah di tiap skenario. Temukan dalam {actions} aksi untuk semua {scenarios} skenario."
+      }
+    ],
+    "after": [
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Pintu akses terbuka! Tanpa berputar di petak yang sama, aku berhasil menembus labirin buntu."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Satu set catatan jejak saja langsung memperbaiki bug bolak-balik tadi."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Di balik pintu ini ada ruang pompa utama. Ayo kita selesaikan perbaikan terakhir ini."
+      }
+    ]
+  },
+  "NINE": {
+    "before": [
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "despairing",
+        "text": "Daya baterai rover hampir habis! Kalau kita coba-coba seperti tadi, energi pasti habis sebelum sampai."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "alert",
+        "text": "Batas kali ini sangat ketat: hanya {actions} aksi untuk mencapai pompa dan menjalankan activate()."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "shocked",
+        "text": "Aksi seketat itu di dalam labirin? Kita tidak punya ruang untuk salah belok sama sekali!"
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Kabar baik! Pemindai dinding aktif lagi. Fungsi is_blocked(x, y) gratis untuk mengecek peta dulu."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "curious",
+        "text": "Artinya aku bisa mencari rute terpendek di pikiran rover dulu sebelum melangkah satu petak pun?"
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "normal",
+        "text": "Tepat! Pakai antrean dari list untuk menelusuri jarak lapis demi lapis, lalu ikuti jalur terpendeknya."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "determined",
+        "text": "Baik. Rencanakan jalur terpendek untuk semua {scenarios} skenario dan hidupkan pompa utama sekarang!"
+      }
+    ],
+    "after": [
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Pompa utama menyala penuh! Tekanan air, oksigen, dan suplai daya habitat kembali normal."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Berhasil... akhirnya habitat pulih sepenuhnya. Semua sistem pendukung kehidupan sudah hijau."
+      },
+      {
+        "speaker": "ROVER",
+        "mood": "happy",
+        "text": "Rute terpendekmu menghemat cukup energi untuk menyalakan suar darurat di atap modul."
+      },
+      {
+        "speaker": "ASTRONAUT",
+        "mood": "relieved",
+        "text": "Terima kasih, rekan kecil. Suar sudah memancar ke orbit, sekarang kita tinggal menunggu dijemput."
+      }
+    ]
+  }
+}
+```
+## REVIEW
+
+1. **Kurva kesulitan P6 -> P9 sudah logis, tapi lonjakan ke P9 paling tajam**: Urutan `def` berparameter (P6) -> `list`/`tuple` koordinat (P7) -> `set` + debugging DFS (P8) -> antrean/BFS + rekonstruksi jalur (P9) rapi secara konseptual. Menjadikan P8 sebagai puzzle *debugging* adalah keputusan sangat bagus karena meredam lonjakan rekursi. Namun di P9, pemain harus menulis BFS sekaligus rekonstruksi jalur arah dari nol; pertimbangkan memberi starter minimalis (misalnya konstanta 4 arah `(nama, dx, dy)`) agar pemain fokus ke algoritma antrean, bukan salah ketik arah.
+2. **P6 - Jebakan off-by-one ujung bed & kepatuhan `def`**: Satu bed lebar 7 petak (`x=0..6`) butuh 6 langkah `move()`, sehingga ada 7 posisi yang harus dicek `can_plant()`. Pemain sangat sering hanya mengecek sebelum *atau* sesudah `move()`, akibatnya melewatkan petak ujung `(0,0)` atau `(6,0)`. Selain itu, dengan batas 34 aksi vs acuan 26 aksi, solusi copy-paste tanpa `def` tetap bisa lulus secara teknis; ini wajar selama tidak memaksa pemeriksaan AST, tapi pastikan deskripsi menekankan manfaat `def` agar kebiasaan fungsi terbentuk untuk P7.
+3. **P7 - Orientasi sumbu Y & urutan `get_targets()`**: Karena `(0,0)` di kiri bawah dan `y=4` di atas, pemain yang terbiasa koordinat layar sering tertukar `"up"` (`y+1`) dan `"down"` (`y-1`); wajib ditekankan di deskripsi/panel API. Pastikan juga seluruh skenario P7 benar-benar muat 26 aksi jika pemain mengikuti urutan mentah dari `get_targets()` (`jarak total + 3 activate() <= 26`), dan tegaskan bahwa `get_targets()` mengembalikan list baru yang aman diiterasi langsung.
+4. **P8 - Biaya 1 aksi pada `move()` gagal & kondisi berhenti**: Karena `move()` yang menabrak dinding tetap memakan 1 aksi dan `is_blocked()` tidak tersedia, urutan pengecekan 4 arah sangat memengaruhi total aksi DFS. Verifikasi batas 56 aksi terhadap *semua* skenario dan variasi urutan arah wajar, bukan hanya urutan acuan. Pastikan juga kode awal sudah memperlihatkan cara mengenali pintu keluar (mis. lewat `get_targets()`) serta segera mengembalikan `True` setelah `activate()` agar rover tidak membuang aksi untuk mundur (backtrack) sampai posisi awal.
+5. **P9 - Perhitungan batas 17 aksi & posisi target pompa**: Pastikan definisi "batas 17 aksi = rute terpendek + 1" sudah memperhitungkan 1 aksi `activate()` (jika rute terpendek = 16 langkah + 1 `activate()`, margin error benar-benar 0; jika 15 langkah + 1 `activate()`, margin 1). Pastikan dokumentasi P9 juga menyebut dengan jelas bahwa posisi pompa diambil dari `get_targets()[0]` dan `is_blocked(x, y)` menerima `(x, y)` sesuai orientasi `(0,0)` kiri bawah.
+6. **Saran nama puzzle**: Nama P7 ("Periksa Jalur Pompa"), P8 ("Lorong Buntu"), dan P9 ("Pulihkan Pompa Utama") sudah kuat dan menyatu dengan cerita. Untuk P6, "Rutinitas Perawatan" sudah pas; jika ingin lebih langsung mengaitkan ke API `plant()`, alternatifnya **"Rutinitas Tanam"** atau **"Pola Tanam Bed"**.
+
+### HINTS
+
+**P6 - Rutinitas Perawatan**
+1. **Konsep**: Ketiga bed punya pola kerja sama persis, hanya arah jalannya berganti kanan-kiri-kanan. Bungkus pola satu bed ke dalam fungsi `def` berparameter arah, lalu pastikan 7 petak (awal sampai ujung) semuanya diperiksa.
+2. **API**: `can_plant()` gratis untuk memeriksa petak di bawah rover; `plant()` memakai 1 aksi. Pindah antar bed di ujung `(6,0)` ke `(6,2)` dan `(0,2)` ke `(0,4)` cukup dua kali `move("up")`.
+3. **Kerangka parsial**:
+```python
+def rawat_bed(arah):
+    if can_plant():
+        plant()
+    for _ in range(6):
+        move(arah)
+        # cek dan tanam di petak baru
+
+rawat_bed("right")
+# naik 2 langkah, rawat ke kiri, naik 2 langkah, rawat ke kanan
+```
+
+**P7 - Periksa Jalur Pompa**
+1. **Konsep**: Pecah setiap elemen koordinat menjadi `tx, ty`, lalu kurangi jarak sumbu `x` dan sumbu `y` secara bertahap dari posisi rover sekarang hingga sampai di target. Ingat `y` membesar ke atas (`"up"`).
+2. **API**: `get_targets()` (gratis) memberi list tuple `(x, y)` semua katup yang belum aktif. `get_pos()` (gratis) memberi posisi `(x, y)` rover saat ini. Panggil `activate()` (1 aksi) tepat saat berada di katup.
+3. **Kerangka parsial**:
+```python
+def pergi_ke(tujuan):
+    tx, ty = tujuan
+    x, y = get_pos()
+    while x < tx:
+        move("right")
+        x, y = get_pos()
+    # lengkapi untuk x > tx, y < ty ("up"), dan y > ty ("down")
+
+for titik in get_targets():
+    pergi_ke(titik)
+    activate()
+```
+
+**P8 - Lorong Buntu**
+1. **Konsep**: Pada penjelajahan labirin (DFS), rover akan terus bolak-balik jika tidak mengingat petak yang pernah dilewati. Simpan setiap petak yang dimasuki ke dalam `set`, lalu lewati petak yang sudah tercatat.
+2. **API**: `get_pos()` (gratis) memberi tuple `(x, y)` yang bisa langsung dimasukkan ke `set`. `move(arah)` mengembalikan `True` jika berhasil dan `False` jika menabrak dinding (tetap 1 aksi). Cek target dengan `get_targets()`, lalu `activate()` saat sampai.
+3. **Kerangka parsial**:
+```python
+dikunjungi = set()
+
+def jelajah():
+    pos = get_pos()
+    if pos in dikunjungi:
+        return False
+    dikunjungi.add(pos)
+    if pos in get_targets():
+        activate()
+        return True
+    # coba 4 arah; jika move() berhasil dan rekursi False, mundur ke arah balik
+```
+
+**P9 - Pulihkan Pompa Utama**
+1. **Konsep**: Jangan gerakkan rover dulu saat mencari jalan. Lakukan pencarian melebar (BFS) memakai antrean (`list` + indeks baca) dari posisi awal: sel pertama yang menyentuh target dijamin punya jumlah langkah paling sedikit.
+2. **API**: `is_blocked(x, y)` gratis untuk mengecek dinding atau luar peta tanpa menggerakkan rover. Ambil posisi awal dari `get_pos()` dan tujuan pompa dari `get_targets()[0]`. Setelah daftar arah terpendek jadi, jalankan `move(arah)` lalu `activate()`.
+3. **Kerangka parsial**:
+```python
+mulai = get_pos()
+tujuan = get_targets()[0]
+antrean = [(mulai, [])]
+dikunjungi = {mulai}
+idx = 0
+rute = []
+
+while idx < len(antrean):
+    (x, y), jalur = antrean[idx]
+    idx += 1
+    if (x, y) == tujuan:
+        rute = jalur
+        break
+    # untuk tiap (arah, dx, dy): cek not is_blocked(nx, ny) dan belum dikunjungi
+    # tambahkan ((nx, ny), jalur + [arah]) ke antrean
+
+# jalankan semua arah di rute lalu activate()
+```

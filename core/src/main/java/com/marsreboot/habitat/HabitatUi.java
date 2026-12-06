@@ -73,31 +73,53 @@ public final class HabitatUi implements Disposable {
 
     public static final float TERMINAL_MIN_W = 260f;
     public static final float TERMINAL_MIN_H = 150f;
+    /** Seconds the "+1" message stays on the rescue bar after a puzzle is finished. */
+    private static final float RESCUE_FLASH_SECONDS = 2.5f;
+
+    private Label rescueLabel;
+    // Terminal text size: the editor and the Mission and Output windows share one adjustable size.
+    private BitmapFont termFont;
+    private BitmapFont termBoldFont;
+    private Cell<Label> lineNumbersCell;
+    private final List<Label> termLabels = new ArrayList<>();
+    private Label codeFontLabel;
+    private TextButton fontSmallerBtn, fontLargerBtn, fontResetBtn;
+    private long lastFontWheelNanos;
+    private RescueBar rescueBar;
+    private int rescueDone = -1;
+    private float rescueFlash;
 
     private static boolean outpostRestored = false;
     private static boolean reducedMotion = false;
     private static boolean highContrastFocus = true;
+    private static int codeFontPercent = CodeFontSize.DEFAULT;
+    /** Where the settings are kept; checks point it at their own file so they never touch the player's. */
+    static String settingsPrefsName = "mars-reboot-settings";
 
     public static boolean isOutpostRestored() { return outpostRestored; }
     public static boolean isReducedMotion() { return reducedMotion; }
     public static boolean isHighContrastFocus() { return highContrastFocus; }
+    /** Terminal font size in percent of the original (50-160); saved with the other settings. */
+    public static int codeFontPercent() { return codeFontPercent; }
     public static void setOutpostRestored(boolean restored) { outpostRestored = restored; saveSettings(); }
     public static void setReducedMotion(boolean enabled) { reducedMotion = enabled; saveSettings(); }
     public static void setHighContrastFocus(boolean enabled) { highContrastFocus = enabled; saveSettings(); }
 
     public static void loadSettings() {
-        Preferences saved = Gdx.app.getPreferences("mars-reboot-settings");
+        Preferences saved = Gdx.app.getPreferences(settingsPrefsName);
         outpostRestored = saved.getBoolean("outpostRestored", false);
         reducedMotion = saved.getBoolean("reducedMotion", false);
         highContrastFocus = saved.getBoolean("highContrastFocus", true);
+        codeFontPercent = CodeFontSize.clamp(saved.getInteger("codeFontPercent", CodeFontSize.DEFAULT));
     }
 
     private static void saveSettings() {
         if (Gdx.app == null) return;
-        Preferences saved = Gdx.app.getPreferences("mars-reboot-settings");
+        Preferences saved = Gdx.app.getPreferences(settingsPrefsName);
         saved.putBoolean("outpostRestored", outpostRestored);
         saved.putBoolean("reducedMotion", reducedMotion);
         saved.putBoolean("highContrastFocus", highContrastFocus);
+        saved.putInteger("codeFontPercent", codeFontPercent);
         saved.flush();
     }
 
@@ -121,8 +143,11 @@ public final class HabitatUi implements Disposable {
     private final HabitatWorld world;
     private final RunCoordinator coordinator;
     private final LocalProgressStore progressStore;
-    private TextButton puzzleOneButton, puzzleTwoButton, puzzleThreeButton, puzzleFourButton, puzzleFiveButton, puzzleB1Button;
-    private Label p2MissionStatusLabel, p3MissionStatusLabel, p4MissionStatusLabel, p5MissionStatusLabel, b1MissionStatusLabel, puzzleHintLabel;
+    /** One tab per puzzle; main puzzles on the first row, bonus puzzles on the second. */
+    private final java.util.EnumMap<PuzzleDefinition, TextButton> puzzleTabs = new java.util.EnumMap<>(PuzzleDefinition.class);
+    /** Mission-map status line of every bonus puzzle, in enum order. */
+    private final java.util.EnumMap<PuzzleDefinition, Label> bonusMissionLabels = new java.util.EnumMap<>(PuzzleDefinition.class);
+    private Label p2MissionStatusLabel, p3MissionStatusLabel, p4MissionStatusLabel, p5MissionStatusLabel, puzzleHintLabel;
     private final java.util.Map<PuzzleDefinition,String> drafts = new java.util.EnumMap<>(PuzzleDefinition.class);
     private TextButton storyBtn;
     private Runnable storyReplay = () -> {};
@@ -232,6 +257,9 @@ public final class HabitatUi implements Disposable {
     private final Vector3 emoteWorldTmp = new Vector3();
     private final Vector2 emoteStageTmp = new Vector2();
     private final ExitConfirmationDialog exitDialog;
+    /** Shown by the HUD Keluar button when the game set a return-to-title action. */
+    private ExitConfirmationDialog titleDialog;
+    private Runnable returnToTitleAction;
 
     private final Button runButton;
     private final Button stopButton;
@@ -274,7 +302,9 @@ public final class HabitatUi implements Disposable {
         TooltipManager.getInstance().initialTime = 0.4f;
         uiFont = loadBitmapFont("ui/ui_sans.fnt", "ui/ui_sans.png", 0.50f, false);
         uiBoldFont = loadBitmapFont("ui/ui_sans_bold.fnt", "ui/ui_sans_bold.png", 0.50f, false);
-        monoFont = loadBitmapFont("ui/ui_mono.fnt", "ui/ui_mono.png", 0.53f, false);
+        monoFont = loadBitmapFont("ui/ui_mono.fnt", "ui/ui_mono.png", CodeFontSize.scale(codeFontPercent), false);
+        termFont = sharedTextureFont("ui/ui_sans.fnt", uiFont);
+        termBoldFont = sharedTextureFont("ui/ui_sans_bold.fnt", uiBoldFont);
         // Every column has the same width, so separately drawn color tokens stay aligned.
         StringBuilder ascii = new StringBuilder();
         for (char c = 32; c < 127; c++) ascii.append(c);
@@ -294,6 +324,12 @@ public final class HabitatUi implements Disposable {
         emeraldStyle = new LabelStyle(uiBoldFont, COL_EMERALD);
         amberStyle = new LabelStyle(uiBoldFont, COL_AMBER);
         LabelStyle consoleTitleStyle = new LabelStyle(uiBoldFont, Color.WHITE);
+        LabelStyle termBodyStyle = new LabelStyle(termFont, COL_TEXT_PRIMARY);
+        LabelStyle termMutedStyle = new LabelStyle(termFont, COL_TEXT_SECONDARY);
+        LabelStyle termAmberStyle = new LabelStyle(termBoldFont, COL_AMBER);
+        LabelStyle termCyanStyle = new LabelStyle(termBoldFont, COL_CYAN);
+        LabelStyle termEmeraldStyle = new LabelStyle(termBoldFont, COL_EMERALD);
+        LabelStyle termTitleStyle = new LabelStyle(termBoldFont, Color.WHITE);
 
         Drawable topPillBg = makeRoundedBox(28, 12, Color.valueOf("091220E6"), Color.valueOf("334155"), 1.5f);
         promptIdleBg = makeRoundedBox(28, 14, Color.valueOf("091220E0"), Color.valueOf("334155"), 1.5f);
@@ -384,6 +420,24 @@ public final class HabitatUi implements Disposable {
         puzzleStats = new Label("P1 | Panen 0/2 | Aksi 0/6", hudBoldStyle);
         topLeftPill.add(puzzleStats);
 
+        // Rescue ship bar: grows with every finished puzzle (RescueProgress).
+        Table rescuePill = new Table();
+        rescuePill.setBackground(topPillBg);
+        rescuePill.pad(5f, 14f, 7f, 14f);
+        rescueLabel = new Label("KAPAL PENYELAMAT", hudBoldStyle);
+        rescueLabel.setName("rescueLabel");
+        rescueLabel.setColor(COL_CYAN);
+        rescueBar = new RescueBar(
+            makeRoundedBox(6, 2, Color.valueOf("1E293B"), Color.valueOf("334155"), 1f),
+            makeRoundedBox(6, 2, COL_CYAN, COL_CYAN, 0f),
+            makeRoundedBox(6, 2, COL_EMERALD, COL_EMERALD, 0f));
+        rescuePill.add(rescueLabel).left().row();
+        rescuePill.add(rescueBar).growX().height(7f).padTop(4f);
+
+        Table topLeftColumn = new Table();
+        topLeftColumn.add(topLeftPill).left().row();
+        topLeftColumn.add(rescuePill).left().padTop(6f);
+
         Table topRightBar = new Table();
         topRightBar.defaults().space(6f);
         TextButton missionBtn = new TextButton("[M] Misi", hudPillBtnStyle);
@@ -393,7 +447,7 @@ public final class HabitatUi implements Disposable {
         TextButton settingsBtn = new TextButton("[O] Setelan", hudPillBtnStyle);
         settingsBtn.addListener(onAction(null, () -> toggleAuxOverlay(AuxOverlay.SETTINGS)));
         TextButton exitBtn = new TextButton("Keluar", hudExitButtonStyle);
-        exitBtn.addListener(onAction(this::showExitConfirmation));
+        exitBtn.addListener(onAction(this::showLeaveConfirmation));
 
         topRightBar.add(logBtn).height(28f);
         topRightBar.add(missionBtn).height(28f);
@@ -402,8 +456,8 @@ public final class HabitatUi implements Disposable {
 
         Table topRow = new Table();
         topRow.pad(10f, 14f, 0f, 14f);
-        topRow.add(topLeftPill).left().expandX();
-        topRow.add(topRightBar).right();
+        topRow.add(topLeftColumn).left().top().expandX();
+        topRow.add(topRightBar).right().top();
         root.add(topRow).growX().row();
         root.add().expand().row();
 
@@ -519,8 +573,9 @@ public final class HabitatUi implements Disposable {
         editor = new PythonCodeArea(PuzzleDefinition.ONE.starter(), codeStyle,
             makeSolidColor(new Color(COL_RUST.r, COL_RUST.g, COL_RUST.b, 0.42f), 2, 2));
         editor.setName("puzzleEditor");
+        editor.setFontStepHandler(this::changeTerminalFont);
         editor.setPrefRows(5);
-        editorPanel.add(lineNumbersLabel).width(26f).top().padRight(8f);
+        lineNumbersCell = editorPanel.add(lineNumbersLabel).width(CodeFontSize.gutterWidth(codeFontPercent)).top().padRight(8f);
         editorPanel.add(editor).grow().minSize(0f);
         editor.addListener(new InputListener() {
             @Override
@@ -542,31 +597,36 @@ public final class HabitatUi implements Disposable {
 
         Table selector = new Table();
         selector.defaults().height(26f).growX().uniformX().minWidth(0f).space(2f);
-        puzzleOneButton = puzzleTab(PuzzleDefinition.ONE, hudPillBtnStyle, selector);
-        puzzleTwoButton = puzzleTab(PuzzleDefinition.TWO, hudPillBtnStyle, selector);
-        puzzleThreeButton = puzzleTab(PuzzleDefinition.THREE, hudPillBtnStyle, selector);
-        puzzleFourButton = puzzleTab(PuzzleDefinition.FOUR, hudPillBtnStyle, selector);
-        puzzleFiveButton = puzzleTab(PuzzleDefinition.FIVE, hudPillBtnStyle, selector);
-        puzzleB1Button = puzzleTab(PuzzleDefinition.B1, hudPillBtnStyle, selector);
+        // Rows: P1-P5, P6-P9, then the bonus puzzles, so every tab stays readable.
+        boolean bonusRow = false;
+        for (PuzzleDefinition puzzle : PuzzleDefinition.values()) {
+            if (puzzle == PuzzleDefinition.SIX) selector.row();
+            if (puzzle.isBonus() && !bonusRow) {
+                selector.row();
+                bonusRow = true;
+            }
+            puzzleTabs.put(puzzle, puzzleTab(puzzle, hudPillBtnStyle, selector));
+        }
         missionWindow.body().add(selector).growX().minWidth(0f).padBottom(8f).row();
 
         Table missionText = new Table();
         missionText.top().left().padLeft(4f).padRight(10f);
         missionText.defaults().growX().minWidth(0f).left();
-        missionTitleLabel = wrapLabel("", amberStyle);
-        goalStatusLabel = new Label("SIAP", consoleTitleStyle);
+        missionTitleLabel = wrapLabel("", termAmberStyle);
+        goalStatusLabel = new Label("SIAP", termTitleStyle);
         Table missionHeader = new Table();
         missionHeader.add(missionTitleLabel).growX().minWidth(0f).left();
         missionHeader.add(goalStatusLabel).right().padLeft(8f);
         missionText.add(missionHeader).padBottom(6f).row();
-        goalSummaryLabel = wrapLabel("", mutedStyle);
+        goalSummaryLabel = wrapLabel("", termMutedStyle);
         missionText.add(goalSummaryLabel).padBottom(8f).row();
-        puzzleHintLabel = wrapLabel("", bodyStyle);
+        puzzleHintLabel = wrapLabel("", termBodyStyle);
         missionText.add(puzzleHintLabel).padBottom(8f).row();
-        missionLimitsLabel = wrapLabel("", mutedStyle);
+        missionLimitsLabel = wrapLabel("", termMutedStyle);
         missionText.add(missionLimitsLabel).padBottom(8f).row();
-        missionText.add(new Label("Fungsi", cyanStyle)).padBottom(6f).row();
-        missionApiLabel = wrapLabel("", mutedStyle);
+        Label functionsHeader = new Label("Fungsi", termCyanStyle);
+        missionText.add(functionsHeader).padBottom(6f).row();
+        missionApiLabel = wrapLabel("", termMutedStyle);
         missionText.add(missionApiLabel).padBottom(10f).row();
         nextHintBtn = new TextButton("Petunjuk (1/3)", softBtnStyle);
         nextHintBtn.setName("nextHint");
@@ -590,10 +650,10 @@ public final class HabitatUi implements Disposable {
         consoleBox.setClip(true);
         consoleBox.setBackground(consoleNormalBg);
         consoleBox.pad(7f, 10f, 7f, 10f);
-        consoleTitleLabel = wrapLabel("Siap dijalankan", consoleTitleStyle);
+        consoleTitleLabel = wrapLabel("Siap dijalankan", termTitleStyle);
         consoleBox.add(consoleTitleLabel).growX().minWidth(0).left().padBottom(3f).row();
 
-        consoleDetailLabel = wrapLabel("", mutedStyle);
+        consoleDetailLabel = wrapLabel("", termMutedStyle);
         consoleDetailLabel.setAlignment(Align.topLeft);
         Table consoleText = new Table();
         consoleText.top().add(consoleDetailLabel).growX().minWidth(0f).pad(0f, 4f, 0f, 8f);
@@ -605,7 +665,7 @@ public final class HabitatUi implements Disposable {
         consoleBox.add(consoleScroll).grow().minWidth(0).minHeight(0f).row();
 
         successSummaryRow = new Table();
-        successSummaryLabel = wrapLabel("2 tanaman dipanen!", emeraldStyle);
+        successSummaryLabel = wrapLabel("2 tanaman dipanen!", termEmeraldStyle);
         retryButton = new TextButton("Coba lagi", softBtnStyle);
         retryButton.setName("retryPuzzle");
         retryButton.addListener(onAction(SoundBank.Sfx.STOP, this::resetAttempt));
@@ -617,6 +677,8 @@ public final class HabitatUi implements Disposable {
         successSummaryRow.add(returnHabitatButton).height(28f);
         successSummaryRowCell = consoleBox.add(successSummaryRow).growX().minWidth(0);
         outputWindow.body().add(consoleBox).grow().minSize(0f);
+        termLabels.addAll(List.of(missionTitleLabel, goalStatusLabel, goalSummaryLabel, puzzleHintLabel, missionLimitsLabel,
+            functionsHeader, missionApiLabel, consoleTitleLabel, consoleDetailLabel, successSummaryLabel));
 
         // The wheel scrolls whatever is under the pointer; the map handles it everywhere else.
         stage.addCaptureListener(new InputListener() {
@@ -626,6 +688,20 @@ public final class HabitatUi implements Disposable {
                 while (target != null && target != editor && !(target instanceof ScrollPane)) target = target.getParent();
                 stage.setScrollFocus(target);
                 return false;
+            }
+
+            /** Ctrl + wheel over the Code, Mission or Output window changes the terminal font size. */
+            @Override
+            public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
+                if (!com.badlogic.gdx.scenes.scene2d.utils.UIUtils.ctrl() || com.badlogic.gdx.scenes.scene2d.utils.UIUtils.alt()) return false;
+                if (!pointerOverTerminalWindow()) return false;
+                long now = System.nanoTime();
+                if (now - lastFontWheelNanos >= CodeFontSize.WHEEL_INTERVAL_NANOS) {
+                    lastFontWheelNanos = now;
+                    changeTerminalFont(CodeFontSize.wheelDirection(amountY));
+                }
+                event.stop(); // neither the map zoom nor the editor's own scrolling gets this wheel turn
+                return true;
             }
         });
 
@@ -666,8 +742,12 @@ public final class HabitatUi implements Disposable {
         missionMapBody.add(p4MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
         p5MissionStatusLabel = wrapLabel("P5 Kebun Berubah: selesaikan P4 untuk membuka.", mutedStyle);
         missionMapBody.add(p5MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
-        b1MissionStatusLabel = wrapLabel("B1 Akar Kebun: selesaikan P5 untuk membuka (sementara hingga P6 ada).", mutedStyle);
-        missionMapBody.add(b1MissionStatusLabel).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+        for (PuzzleDefinition puzzle : PuzzleDefinition.values()) {
+            if (!puzzle.isBonus() && puzzle.number() <= 5) continue; // P1-P5 have their own cards above
+            Label label = wrapLabel(puzzle.code() + " " + puzzle.title() + ": selesaikan " + puzzle.prerequisite().code() + " untuk membuka.", mutedStyle);
+            bonusMissionLabels.put(puzzle, label);
+            missionMapBody.add(label).growX().minWidth(0).pad(4f, 4f, 8f, 4f).row();
+        }
 
         Table accountCard = new Table();
         accountCard.setBackground(cardNeutralBg);
@@ -749,7 +829,7 @@ public final class HabitatUi implements Disposable {
         missionMapWindow.add(closeMissionBtn).height(32f).right().pad(0f, 10f, 8f, 10f);
 
         // --- 6. Settings [O] ---
-        settingsWindow = createBaseWindow(" SETELAN & AKSESIBILITAS", glassWindowStyle, 480f, 332f);
+        settingsWindow = createBaseWindow(" SETELAN & AKSESIBILITAS", glassWindowStyle, 480f, 386f);
         Table optCard = new Table();
         optCard.setBackground(cardNeutralBg);
         optCard.pad(10f, 12f, 10f, 12f);
@@ -776,6 +856,28 @@ public final class HabitatUi implements Disposable {
             refreshSettingsLabels();
         }));
 
+        codeFontLabel = new Label("", hudBoldStyle);
+        fontSmallerBtn = new TextButton("A-", softBtnStyle);
+        fontSmallerBtn.setName("fontSmaller");
+        fontSmallerBtn.addListener(onAction(() -> changeTerminalFont(-1)));
+        fontSmallerBtn.addListener(new TextTooltip("Perkecil font terminal (Ctrl+-)", tooltipStyle));
+        fontLargerBtn = new TextButton("A+", softBtnStyle);
+        fontLargerBtn.setName("fontLarger");
+        fontLargerBtn.addListener(onAction(() -> changeTerminalFont(1)));
+        fontLargerBtn.addListener(new TextTooltip("Perbesar font terminal (Ctrl++)", tooltipStyle));
+        fontResetBtn = new TextButton("Reset", softBtnStyle);
+        fontResetBtn.setName("fontReset");
+        fontResetBtn.addListener(onAction(() -> changeTerminalFont(0)));
+        fontResetBtn.addListener(new TextTooltip("Kembalikan ke 100% (Ctrl+0)", tooltipStyle));
+        Table fontRow = new Table();
+        fontRow.add(codeFontLabel).growX().minWidth(0);
+        fontRow.add(fontSmallerBtn).width(44f).height(30f).padLeft(6f);
+        fontRow.add(fontLargerBtn).width(44f).height(30f).padLeft(6f);
+        fontRow.add(fontResetBtn).width(62f).height(30f).padLeft(6f);
+        Label fontHint = new Label("Ctrl+roda mouse di jendela Kode, Misi, atau Output juga mengubah ukuran font.", hudMutedStyle);
+        fontHint.setWrap(true);
+        optCard.add(fontRow).growX().minWidth(0).padBottom(2f).row();
+        optCard.add(fontHint).growX().minWidth(0).height(Math.max(18f, 30f)).row();
         optCard.add(reducedMotionBtn).growX().minWidth(0).row();
         optCard.add(soundBtn).growX().minWidth(0).row();
         optCard.add(highContrastBtn).growX().minWidth(0).row();
@@ -825,8 +927,21 @@ public final class HabitatUi implements Disposable {
         }
         emoteMenu.pack();
 
+        // Solid frame and a dimmed screen behind it, so the HUD never reads through the dialog.
+        WindowStyle dialogWindowStyle = new WindowStyle(
+            uiBoldFont, COL_TEXT_PRIMARY,
+            makePixelWindow(Color.valueOf("101A2BFF"), COL_RUST, true)
+        );
+        dialogWindowStyle.stageBackground = makeSolidColor(Color.valueOf("02040AB8"), 2, 2);
         exitDialog = new ExitConfirmationDialog(
-            glassWindowStyle,
+            dialogWindowStyle,
+            new LabelStyle(uiFont, COL_TEXT_SECONDARY),
+            primaryCyanStyle,
+            exitButtonStyle
+        );
+        titleDialog = ExitConfirmationDialog.returnToTitle(
+            () -> { if (returnToTitleAction != null) returnToTitleAction.run(); },
+            dialogWindowStyle,
             new LabelStyle(uiFont, COL_TEXT_SECONDARY),
             primaryCyanStyle,
             exitButtonStyle
@@ -890,7 +1005,7 @@ public final class HabitatUi implements Disposable {
         focusBeforeDialogue = null;
     }
     public boolean hasOpenOverlay() { return activeOverlay != AuxOverlay.NONE || isExitConfirmationOpen(); }
-    public boolean isExitConfirmationOpen() { return exitDialog.hasParent(); }
+    public boolean isExitConfirmationOpen() { return exitDialog.hasParent() || titleDialog.hasParent(); }
     public boolean isEmoteMenuOpen() { return emoteMenu.isVisible(); }
 
     public void closeEmoteMenu() {
@@ -937,10 +1052,25 @@ public final class HabitatUi implements Disposable {
         emoteMenu.setPosition(Math.round(targetX), Math.round(targetY));
     }
 
+    /** Window X / Alt+F4: confirm, then close the game. */
     public void showExitConfirmation() {
         closeEmoteMenu();
+        titleDialog.hide(null);
         exitDialog.open(stage);
     }
+
+    /** HUD Keluar button: back to the title screen when the game allows it, otherwise close the game. */
+    public void showLeaveConfirmation() {
+        if (returnToTitleAction == null) {
+            showExitConfirmation();
+            return;
+        }
+        closeEmoteMenu();
+        if (exitDialog.hasParent()) return;
+        titleDialog.open(stage);
+    }
+
+    public void setReturnToTitleAction(Runnable action) { returnToTitleAction = action; }
 
     public void setResetViewAction(Runnable action) { resetViewAction = action; }
 
@@ -1348,28 +1478,51 @@ public final class HabitatUi implements Disposable {
         });
     }
 
+    /** Rescue bar: slides up by one step per newly finished puzzle; restored progress jumps. */
+    private void syncRescue(boolean justSolved) {
+        RescueProgress rescue = RescueProgress.of(coordinator.completedPuzzles());
+        if (rescue.done() != rescueDone) {
+            // Only a puzzle solved right now animates; progress restored from the save or server just appears.
+            boolean step = justSolved && rescueDone >= 0 && rescue.done() == rescueDone + 1;
+            rescueDone = rescue.done();
+            rescueBar.setProgress(rescue.fraction(), step && !reducedMotion);
+            rescueFlash = step && !rescue.isComplete() ? RESCUE_FLASH_SECONDS : 0f;
+        }
+        if (rescueFlash > 0f) rescueFlash = Math.max(0f, rescueFlash - Math.min(Gdx.graphics.getDeltaTime(), 0.1f));
+        rescueLabel.setText(rescueFlash > 0f ? "+1  SINYAL KAPAL MENGUAT • " + rescue.done() + "/" + rescue.total() : rescue.label());
+        rescueLabel.setColor(rescueFlash > 0f || rescue.isComplete() ? COL_EMERALD : COL_CYAN);
+    }
+
+    /** The rescue bar's text, for checks. */
+    String rescueText() {
+        return rescueLabel.getText().toString();
+    }
+
     private void syncPuzzle() {
         RunCoordinator.View view = coordinator.view();
         shownPuzzle = view;
         var snap = view.snapshot();
 
         boolean watering = view.puzzle().watering();
-        int harvests = watering ? view.puzzle().targetCount() - snap.remainingTargets().size() : snap.harvestCount();
+        // Several scenarios: results add up over all of them (P4-P9, bonus puzzles).
+        boolean multi = view.puzzle().scenarioCount() > 1;
+        int harvests = view.puzzle().harvesting() ? snap.harvestCount() : view.puzzle().targetCount() - snap.remainingTargets().size();
+        String goalVerb = goalVerb(view.puzzle());
         int actions = snap.actionCount();
         int maxActions = view.puzzle().actionLimit();
         int targets = view.puzzle().targetCount();
         terminal.getTitleLabel().setText(view.puzzle().fileName());
-        syncPuzzleTab(puzzleOneButton, PuzzleDefinition.ONE, view, coordinator.isUnlocked(PuzzleDefinition.ONE));
-        syncPuzzleTab(puzzleTwoButton, PuzzleDefinition.TWO, view, coordinator.isUnlocked(PuzzleDefinition.TWO));
-        syncPuzzleTab(puzzleThreeButton, PuzzleDefinition.THREE, view, coordinator.isUnlocked(PuzzleDefinition.THREE));
-        syncPuzzleTab(puzzleFourButton, PuzzleDefinition.FOUR, view, coordinator.isUnlocked(PuzzleDefinition.FOUR));
-        syncPuzzleTab(puzzleFiveButton, PuzzleDefinition.FIVE, view, coordinator.isUnlocked(PuzzleDefinition.FIVE));
-        syncPuzzleTab(puzzleB1Button, PuzzleDefinition.B1, view, coordinator.isUnlocked(PuzzleDefinition.B1));
+        puzzleTabs.forEach((puzzle, tab) -> syncPuzzleTab(tab, puzzle, view, coordinator.isUnlocked(puzzle)));
         p2MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.TWO) ? "P2 LOOP • SELESAI (SESI)" : coordinator.isUnlocked(PuzzleDefinition.TWO) ? "P2 LOOP • TERSEDIA — pilih P2 di jendela Misi Rover." : "P2 LOOP • TERKUNCI — selesaikan P1.");
         p3MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.THREE) ? "P3 SENSOR • SELESAI (SESI)" : coordinator.isUnlocked(PuzzleDefinition.THREE) ? "P3 SENSOR • TERSEDIA — pilih P3 di jendela Misi Rover." : "P3 SENSOR • TERKUNCI — selesaikan P2.");
         p4MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.FOUR) ? "P4 IRIGASI • SELESAI (2 SKENARIO)" : coordinator.isUnlocked(PuzzleDefinition.FOUR) ? "P4 IRIGASI • TERSEDIA — kode sama, dua skenario." : "P4 IRIGASI • TERKUNCI — selesaikan P3.");
         p5MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.FIVE) ? "P5 KEBUN BERUBAH • SELESAI (3 SKENARIO)" : coordinator.isUnlocked(PuzzleDefinition.FIVE) ? "P5 KEBUN BERUBAH • TERSEDIA — kode sama, 3 skenario." : "P5 KEBUN BERUBAH • TERKUNCI — selesaikan P4.");
-        b1MissionStatusLabel.setText(coordinator.isCompleted(PuzzleDefinition.B1) ? "B1 AKAR KEBUN • SELESAI (2 SKENARIO)" : coordinator.isUnlocked(PuzzleDefinition.B1) ? "B1 AKAR KEBUN • TERSEDIA — peta akar 7x5, dua skenario." : "B1 AKAR KEBUN • TERKUNCI — selesaikan " + PuzzleDefinition.B1.prerequisite().code() + ".");
+        bonusMissionLabels.forEach((puzzle, label) -> {
+            String name = puzzle.code() + " " + puzzle.title().toUpperCase(java.util.Locale.ROOT);
+            label.setText(coordinator.isCompleted(puzzle) ? name + " • SELESAI (" + puzzle.scenarioCount() + " SKENARIO)"
+                : coordinator.isUnlocked(puzzle) ? name + " • TERSEDIA — peta " + puzzle.columns() + "x" + puzzle.rows() + ", " + puzzle.scenarioCount() + " skenario."
+                : name + " • TERKUNCI — selesaikan " + puzzle.prerequisite().code() + ".");
+        });
         if (helpPuzzle != view.puzzle()) {
             helpPuzzle = view.puzzle();
             helpTier = 0;
@@ -1395,6 +1548,11 @@ public final class HabitatUi implements Disposable {
         puzzleStats.setText(view.puzzle().code() + " | Panen " + harvests + "/" + targets + " | Aksi " + actions + "/" + maxActions);
         goalSummaryLabel.setText("Panen " + harvests + "/" + targets + " • Aksi " + actions + "/" + maxActions);
 
+        if (!watering && !view.puzzle().harvesting()) {
+            String label = view.puzzle().planting() ? "Tanam" : "Aktif";
+            puzzleStats.setText(view.puzzle().code() + " | " + label + " " + harvests + "/" + targets + " | Skenario " + view.scenarioNumber() + "/" + view.scenarioCount() + " | Aksi " + actions + "/" + maxActions);
+            goalSummaryLabel.setText(label + " " + harvests + "/" + targets + " • Aksi " + actions + "/" + maxActions);
+        }
         if (watering) {
             puzzleStats.setText(view.puzzle().code() + " | Air " + snap.waterRemaining() + "/" + targets + " | Skenario " + view.scenarioNumber() + "/" + view.scenarioCount() + " | Aksi " + actions + "/" + maxActions);
             goalSummaryLabel.setText("Siram " + harvests + "/" + targets + " • Air " + snap.waterRemaining() + "/" + targets);
@@ -1411,6 +1569,7 @@ public final class HabitatUi implements Disposable {
         }
         updateStatusBadge(st, view.completed());
         updateMissionMapCard(st, view.completed(), harvests, actions, maxActions);
+        syncRescue(st == Status.SUCCESS);
 
         String currentPuzzleTag = view.puzzle().code();
         if (st == Status.SUCCESS) {
@@ -1477,20 +1636,21 @@ public final class HabitatUi implements Disposable {
                 consoleBox.setBackground(consoleNormalBg);
                 consoleTitleLabel.setColor(COL_CYAN);
                 title = "Memutar aksi rover secara halus...";
-                hint = watering ? "Skenario " + view.scenarioNumber() + "/" + view.scenarioCount() + ": amati petak kering menjadi lembap. Lulus " + view.scenariosPassed() + "/" + view.scenarioCount() + "." : "Amati rover bergerak dan memanen di Bio-Dome kanan.";
+                hint = multi && !watering ? "Skenario " + view.scenarioNumber() + "/" + view.scenarioCount() + ": amati rover bekerja. Lulus " + view.scenariosPassed() + "/" + view.scenarioCount() + "."
+                    : watering ? "Skenario " + view.scenarioNumber() + "/" + view.scenarioCount() + ": amati petak kering menjadi lembap. Lulus " + view.scenariosPassed() + "/" + view.scenarioCount() + "." : "Amati rover bergerak dan memanen di Bio-Dome kanan.";
             }
             case SUCCESS -> {
                 consoleBox.setBackground(consoleSuccessBg);
                 consoleTitleLabel.setColor(COL_EMERALD);
                 title = "Sukses! " + harvests + "/" + targets + " tanaman dipanen (" + actions + "/" + maxActions + " aksi).";
-                int totalActs = watering ? view.totalActions() : actions;
+                int totalActs = multi ? view.totalActions() : actions;
                 int stars = view.puzzle().efficiencyStars(totalActs);
                 String rating = "Efisiensi " + stars + "/3" + (stars == 3 ? " (optimal)"
                     : ", optimal " + view.puzzle().referenceActions() + " aksi");
                 hint = "Pencapaian sesi tercatat. " + rating + ". Skor " + currentPuzzleTag + " dikirim otomatis jika kamu sudah login.";
-                if (watering) {
+                if (multi) {
                     title = "Sukses! " + view.scenariosPassed() + "/" + view.scenarioCount() + " skenario lulus.";
-                    hint = "Total " + view.totalActions() + " aksi dan " + view.totalWaterUsed() + " air. " + rating
+                    hint = "Total " + view.totalActions() + " aksi" + (watering ? " dan " + view.totalWaterUsed() + " air" : "") + ". " + rating
                         + ". Skor " + currentPuzzleTag + " dikirim otomatis jika kamu sudah login.";
                 }
             }
@@ -1500,7 +1660,9 @@ public final class HabitatUi implements Disposable {
                 title = view.puzzle().rejectsYoungHarvest() && snap.invalidHarvestCount() > 0
                     ? "Tidak lulus: mencoba panen tanaman muda." : "Target belum selesai (" + harvests + "/" + targets + " dipanen).";
                 if (watering) title = "Belum lulus: " + view.scenarioId() + " (" + harvests + "/" + targets + " petak disiram).";
-                hint = watering ? view.message() + " Gunakan needs_water() agar air tidak terbuang pada petak lembap." : view.puzzle() == PuzzleDefinition.THREE ? view.message() + " " + view.puzzle().instruction() : "Panen setiap tanaman dari x=0 sampai x=" + (targets - 1) + ". Buka jendela Misi untuk petunjuk bertahap.";
+                else if (multi) title = "Belum lulus: " + view.scenarioId() + " (" + harvests + "/" + targets + " " + goalVerb + ").";
+                hint = watering ? view.message() + " Gunakan needs_water() agar air tidak terbuang pada petak lembap."
+                    : multi ? view.message() + " Buka jendela Misi untuk petunjuk bertahap." : view.puzzle() == PuzzleDefinition.THREE ? view.message() + " " + view.puzzle().instruction() : "Panen setiap tanaman dari x=0 sampai x=" + (targets - 1) + ". Buka jendela Misi untuk petunjuk bertahap.";
             }
             case LIMIT_EXCEEDED -> {
                 consoleBox.setBackground(consoleWarnBg);
@@ -1548,11 +1710,20 @@ public final class HabitatUi implements Disposable {
         boolean showSuccessActions = st == Status.SUCCESS;
         successSummaryRow.setVisible(showSuccessActions);
         successSummaryRowCell.height(showSuccessActions ? 46f : 0f).padTop(showSuccessActions ? 4f : 0f);
-        int summaryActs = watering ? view.totalActions() : actions;
+        int summaryActs = multi ? view.totalActions() : actions;
         String starText = st == Status.SUCCESS ? "  [" + "*".repeat(view.puzzle().efficiencyStars(summaryActs))
             + "-".repeat(3 - view.puzzle().efficiencyStars(summaryActs)) + "]" : "";
         successSummaryLabel.setText((watering ? view.totalActions() + " aksi • " + view.totalWaterUsed() + " air"
+            : multi ? view.totalActions() + " aksi • " + view.scenarioCount() + " skenario"
             : harvests + " dipanen • " + actions + " aksi") + starText);
+    }
+
+    /** Past participle of the puzzle goal, e.g. "3/4 ditanam". */
+    private static String goalVerb(PuzzleDefinition puzzle) {
+        if (puzzle.watering()) return "disiram";
+        if (puzzle.planting()) return "ditanam";
+        if (puzzle.activating()) return "diaktifkan";
+        return "dipanen";
     }
 
     private void updateStatusBadge(Status st, boolean completed) {
@@ -1632,11 +1803,57 @@ public final class HabitatUi implements Disposable {
         editor.setActiveLine(show ? view.activeLine() : 0);
     }
 
+    /** One step larger (+1), smaller (-1), or back to 100% (0) for the editor and the Mission and Output windows. */
+    void changeTerminalFont(int direction) {
+        int next = CodeFontSize.step(codeFontPercent, direction);
+        if (next == codeFontPercent) return;
+        codeFontPercent = next;
+        saveSettings();
+        monoFont.getData().setScale(CodeFontSize.scale(next));
+        termFont.getData().setScale(CodeFontSize.uiScale(next));
+        termBoldFont.getData().setScale(CodeFontSize.uiScale(next));
+        lineNumbersCell.width(CodeFontSize.gutterWidth(next));
+        editor.fontChanged();
+        for (Label label : termLabels) label.invalidateHierarchy();
+        editorPanel.invalidateHierarchy();
+        updateVisibleEditorGutter();
+        refreshSettingsLabels();
+    }
+
+    /** Height of one code line, for checks. */
+    float codeLineHeight() {
+        return editor.getStyle().font.getLineHeight();
+    }
+
+    /** Whether the pointer is over the Code, Mission or Output window (not the map or the HUD). */
+    private boolean pointerOverTerminalWindow() {
+        Vector2 at = stage.screenToStageCoordinates(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
+        Actor hit = stage.hit(at.x, at.y, true);
+        while (hit != null) {
+            if (hit == terminal || hit == missionWindow || hit == outputWindow) return true;
+            hit = hit.getParent();
+        }
+        return false;
+    }
+
+    /** A copy of a sans font that shares the original's texture, so it can have its own size. */
+    private BitmapFont sharedTextureFont(String fntPath, BitmapFont like) {
+        BitmapFont font = new BitmapFont(Gdx.files.internal(fntPath), like.getRegion(), false);
+        font.setUseIntegerPositions(false);
+        font.getData().setScale(CodeFontSize.uiScale(codeFontPercent));
+        ownedFonts.add(font);
+        return font;
+    }
+
     private void refreshSettingsLabels() {
         reducedMotionBtn.setText("Kurangi Animasi Kamera & Partikel: " + (reducedMotion ? "AKTIF" : "MATI"));
         soundBtn.setText("Efek Suara: " + (SoundBank.isMuted() ? "MATI" : "AKTIF"));
         highContrastBtn.setText("Bingkai Fokus Kontras Tinggi: " + (highContrastFocus ? "AKTIF" : "STANDAR"));
         previewVisualBtn.setText("Preview Visual Outpost Pulih (Kosmetik): " + (outpostRestored ? "AKTIF" : "MATI"));
+        codeFontLabel.setText("Ukuran font terminal: " + CodeFontSize.label(codeFontPercent));
+        fontSmallerBtn.setDisabled(codeFontPercent <= CodeFontSize.MIN);
+        fontLargerBtn.setDisabled(codeFontPercent >= CodeFontSize.MAX);
+        fontResetBtn.setDisabled(codeFontPercent == CodeFontSize.DEFAULT);
     }
 
     public void resize(int width, int height) {

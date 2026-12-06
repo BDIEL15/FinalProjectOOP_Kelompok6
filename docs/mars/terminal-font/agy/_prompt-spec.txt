@@ -1,0 +1,17 @@
+Kamu Antigravity, reviewer UX. JANGAN memakai tool apa pun; jawab HANYA dengan teks Markdown (akan disimpan sebagai docs/mars/terminal-font/agy/review-spec.md).
+
+Game: mars_reboot.py (Java/libGDX, pemain menulis Python di editor kode dalam jendela terminal untuk rover di habitat Mars). UI di-scale lewat ExtendViewport(960x600): di layar penuh 1920x1080 seluruh UI, termasuk font editor, membesar ~1,8x. Permintaan pengguna: font di terminal/editor kode harus bisa dikecilkan (tidak perlu besar), bisa diatur sesuka pemain, nyaman untuk menulis kode, dan medan robot di belakang terminal tetap terlihat. Jendela terminal sudah dapat digeser dan diubah ukurannya; minimum 260x150 unit UI.
+
+SPESIFIKASI YANG DIUSULKAN (tinjau):
+- Ukuran font kode dinyatakan persen dari ukuran sekarang (skala 0,53 pada font mono 34px): 50%-200%, langkah 10%, default 100%. Disimpan di Preferences "mars-reboot-settings" dan berlaku untuk editor serta nomor baris sekaligus.
+- Kontrol: (1) Ctrl+roda mouse di atas editor: naik = lebih besar; roda tanpa Ctrl tetap menggeser kursor 2 baris seperti sekarang; (2) Ctrl+'+'/'=' lebih besar, Ctrl+'-' lebih kecil, Ctrl+0 kembali 100% saat editor fokus; (3) Setelan [O]: satu baris "Ukuran font kode: 100%" dengan tombol A-, A+, dan Reset.
+- Roda mouse di atas dunia (di luar UI) tetap men-zoom kamera peta, tidak berubah.
+- Saat ukuran berubah: teks, posisi kursor, dan seleksi dipertahankan; nomor baris tetap sejajar; tidak ada pesan atau suara.
+
+TUGAS:
+1. Apakah rentang, langkah, dan default masuk akal untuk font mono pixel-art yang di-scale? Pada 50% (~9 unit UI di layar 960x600) apakah masih terbaca? Usulkan batas bawah/atas lain jika perlu.
+2. Konflik kunci: Ctrl+'+'/'-'/'0' dengan mengetik kode Python, Ctrl+roda dengan scroll peta, tata letak keyboard non-QWERTY (Indonesia umumnya QWERTY), tombol numpad.
+3. Aksesibilitas dan cara ditemukan pemain: apakah petunjuk perlu ditampilkan (mis. tooltip atau baris di bantuan [?])? Tulis teks Indonesia singkat (<= 60 karakter per baris) untuk label Setelan, tooltip tombol A-/A+/Reset, dan petunjuk Ctrl+roda.
+4. Kasus tepi yang harus dites: perubahan ukuran saat ada seleksi, saat Run/replay berjalan (baris aktif disorot), saat ada baris error bertanda "!", saat teks panjang melipat baris, jendela terminal diubah ukurannya, resize jendela game/layar penuh.
+5. Apakah perlu opsi terpisah untuk menskalakan seluruh UI (bukan hanya font kode) pada layar besar? Jawab ya/tidak dengan alasan singkat.
+Satu butir per temuan; jangan memuji; jangan menulis hal yang tidak kamu yakini.

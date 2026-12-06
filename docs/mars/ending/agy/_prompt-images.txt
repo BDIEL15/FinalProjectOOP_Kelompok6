@@ -1,0 +1,5 @@
+Kamu Antigravity. Baca docs/mars/ending/AGY_BRIEF_ENDING.md lalu kerjakan HANYA Tugas 1 (gambar).
+Ikuti docs/mars/ending/brief/STYLE.md, CUTOUT.md, dan F_ending.md. Referensi ada di docs/mars/ending/ref/.
+Buat tiga gambar F_sky_dawn.png, F_crew.png, F_ramp.png dengan image generator, periksa sendiri tiap hasil (ulang sekali bila jelas melanggar brief), lalu simpan dengan nama persis di docs/mars/ending/raw/.
+Jangan menulis atau mengubah file lain di luar docs/mars/ending/raw/ dan docs/mars/ending/agy/. Jangan commit.
+Akhiri dengan daftar file, ukuran piksel, dan penyimpangan dari brief (jujur).

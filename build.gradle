@@ -82,5 +82,6 @@ tasks.register('verifyDesktopDemo') {
   group = 'verification'
   description = 'Runs verifyDemo and the real desktop/OpenGL smoke checks (opens test windows).'
   dependsOn 'verifyDemo', ':lwjgl3:desktopSmokeTest', ':lwjgl3:puzzleDesktopTest', ':lwjgl3:titleDesktopTest',
-    ':lwjgl3:cutsceneDesktopTest', ':lwjgl3:dialogueDesktopTest', ':lwjgl3:slowServerDesktopTest'
+    ':lwjgl3:cutsceneDesktopTest', ':lwjgl3:dialogueDesktopTest', ':lwjgl3:slowServerDesktopTest',
+    ':lwjgl3:endingDesktopTest'
 }

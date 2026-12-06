@@ -15,7 +15,11 @@ import javax.imageio.ImageIO;
  */
 public final class BakeCutsceneAssets {
     /** {@code width} and {@code height} are the output grid before cropping. */
-    private record Job(String source, String target, int width, int height, boolean cutout, boolean crop) {}
+    private record Job(String source, String target, int width, int height, boolean cutout, boolean crop, boolean cropRows) {
+        Job(String source, String target, int width, int height, boolean cutout, boolean crop) {
+            this(source, target, width, height, cutout, crop, false);
+        }
+    }
 
     private static final int MAX_COLORS = 48;
     private static final int MERGE_DISTANCE = 18;
@@ -31,7 +35,11 @@ public final class BakeCutsceneAssets {
         new Job("D_portraits", "portraits", 344, 192, true, false),
         new Job("D_portraits_talk", "portraits_talk", 344, 192, true, false),
         new Job("D_portraits_blink", "portraits_blink", 344, 192, true, false),
-        new Job("E_screen", "screen", 344, 192, false, false));
+        new Job("E_screen", "screen", 344, 192, false, false),
+        // Ending (docs/mars/ending/raw): the crew strip keeps its four equal cells, so only rows are cropped.
+        new Job("F_sky_dawn", "sky_dawn", 1376, 768, false, false),
+        new Job("F_crew", "crew", 344, 192, true, false, true),
+        new Job("F_ramp", "ramp", 256, 256, true, true));
 
     public static void main(String[] args) throws IOException {
         Path in = Path.of(args[0]);
@@ -47,6 +55,7 @@ public final class BakeCutsceneAssets {
             BufferedImage baked = sample(image, job);
             int colors = limitColors(baked);
             if (job.crop()) baked = crop(baked);
+            else if (job.cropRows()) baked = cropRows(baked);
             ImageIO.write(baked, "png", out.resolve(job.target() + ".png").toFile());
             System.out.printf("%s %dx%d -> %s.png %dx%d, %d colours%n", job.source(), image.getWidth(),
                 image.getHeight(), job.target(), baked.getWidth(), baked.getHeight(), colors);
@@ -135,6 +144,20 @@ public final class BakeCutsceneAssets {
         int g = (a >> 8 & 255) - (b >> 8 & 255);
         int bl = (a & 255) - (b & 255);
         return Math.sqrt(r * r + g * g + bl * bl);
+    }
+
+    /** Crops empty rows above and below only, so a sprite sheet keeps its column layout. */
+    private static BufferedImage cropRows(BufferedImage image) {
+        int minY = image.getHeight(), maxY = -1;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (image.getRGB(x, y) == 0) continue;
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y);
+            }
+        }
+        if (maxY < 0) throw new IllegalStateException("image is completely transparent");
+        return image.getSubimage(0, minY, image.getWidth(), maxY - minY + 1);
     }
 
     private static BufferedImage crop(BufferedImage image) {

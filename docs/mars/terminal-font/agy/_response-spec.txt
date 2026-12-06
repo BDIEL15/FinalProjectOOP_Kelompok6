@@ -1,0 +1,57 @@
+# Tinjauan UX — Spesifikasi Ukuran Font Terminal (`mars_reboot.py`)
+
+## 1. Rentang, Langkah, dan Default Font
+
+- Pada skala dasar `0,53` dari font mono `34px` (~`18` unit UI), nilai `50%` menghasilkan ~`9` unit UI (`~9 px` pada viewport `960x600` dan `~16,2 px` pada layar penuh `1920x1080`).
+- Pada `960x600`, tinggi ~`9 px` untuk font pixel-art yang di-scale secara non-integer berisiko membuat tanda baca kritis Python (`:`, `;`, `.`, `,`, `'`, `"`, `_`, `-`, `()`, `[]`) dan pembedaan `1`/`l`/`I` atau `0`/`O` sulit dibaca; keterbacaan aktual pada `50%` harus diverifikasi langsung pada aset font dan filter tekstur yang dipakai.
+- Batas bawah `60%` (~`10,8` unit UI di `960x600`; ~`19,4 px` di `1920x1080`) lebih aman sebagai batas minimum lintas ukuran jendela; jika `50%` tetap dipertahankan demi layar `1080p`, uji keterbacaan wajib dilakukan juga pada jendela `960x600`.
+- Batas atas `200%` (~`36` unit UI) terlalu besar terhadap jendela terminal minimum `260x150` unit UI karena hanya menyisakan sangat sedikit baris dan karakter per baris; batas atas `150%`–`160%` lebih proporsional terhadap ukuran terminal minimum sekaligus tetap memberi ruang perbesaran bagi pengguna dengan kebutuhan keterbacaan lebih tinggi.
+- Langkah `10%` (~`1,8` unit UI per langkah) memadai karena perubahan terasa tanpa membutuhkan terlalu banyak klik, tetapi skala non-integer pada font bitmap/pixel-art dapat menghasilkan ketebalan garis huruf yang tidak merata pada sebagian kelipatan; setiap kelipatan dalam rentang akhir perlu dicek visualnya.
+- Default `100%` menjaga konsistensi pada jendela `960x600`, tetapi pada layar penuh `1920x1080` ukuran awal masih terasa besar sampai pemain mengecilkannya sendiri; karena itu mekanisme penemuan kontrol (lihat bagian 3) dan penyimpanan preferensi lintas sesi menjadi penting.
+
+## 2. Konflik Kunci dan Input
+
+- `Ctrl` + `'+'`/`'='`/`'-'`/`'0'` tidak berkonflik dengan pengetikan operator Python biasa selama kombinasi tersebut hanya aktif saat `Ctrl` ditekan dan mencegah karakter `'='`/`'+'`/`'-'`/`'0'` masuk ke teks editor.
+- Handler shortcut wajib memeriksa bahwa `Alt` tidak ikut ditekan (`!alt`), karena pada sebagian tata letak keyboard di Windows tombol `AltGr` dikirim sebagai kombinasi `Ctrl+Alt` dan dapat memicu zoom secara tidak sengaja saat mengetik karakter khusus.
+- Pada tata letak QWERTY (termasuk penggunaan umum di Indonesia), karakter `'+'` berbagi tombol dengan `'='` (memerlukan `Shift`); memetakan baik `Ctrl+'='` maupun `Ctrl+Shift+'='` untuk memperbesar diperlukan agar pemain tidak gagal saat menekan tombol `+`/`=`.
+- Tombol `Ctrl` kiri dan `Ctrl` kanan harus sama-sama diterima.
+- Tombol numpad (`Ctrl + Numpad +`, `Ctrl + Numpad -`, `Ctrl + Numpad 0`) memiliki keycode terpisah dari baris angka utama dan perlu ikut dipetakan agar tidak gagal bagi pengguna keyboard penuh.
+- Pada tata letak non-QWERTY (misalnya AZERTY atau QWERTZ), posisi fisik tombol `'+'`/`'='`/`'-'`/`'0'` berbeda; pemetaan berdasarkan keycode standar plus tombol numpad mengurangi kegagalan, namun perilaku tombol `+`/`=` pada keyboard non-QWERTY tetap perlu diuji jika didukung.
+- Event roda mouse di atas area terminal/editor (baik dengan maupun tanpa `Ctrl`) wajib dikonsumsi oleh UI agar tidak pernah jatuh ke kontrol zoom kamera peta di belakangnya.
+- Area deteksi `Ctrl + roda` sebaiknya mencakup seluruh badan editor dan kolom nomor baris sehingga pergeseran kursor sedikit ke kiri tidak tiba-tiba mengubah fungsi roda menjadi zoom peta.
+- Pada touchpad laptop Windows, gestur pinch-to-zoom sering diterjemahkan OS menjadi rentetan event `Ctrl + roda` dalam waktu singkat; jika tiap event langsung mengubah `10%` tanpa pengendalian, ukuran font bisa meloncat ke batas minimum/maksimum terlalu cepat.
+- Perlu ditentukan secara eksplisit apakah `Ctrl + roda` di atas editor bekerja tanpa harus mengklik fokus editor terlebih dahulu, dan apakah shortcut keyboard/roda tetap berfungsi saat editor berada dalam keadaan baca-saja (jika editor dikunci saat Run/replay).
+
+## 3. Aksesibilitas dan Cara Ditemukan Pemain
+
+- Petunjuk perlu ditampilkan karena fitur hanya lewat `Ctrl + roda` dan menu Setelan `[O]` mudah terlewat oleh pemain yang langsung terganggu oleh font besar di layar penuh.
+- Petunjuk sebaiknya ditempatkan di dua titik tanpa memenuhi jendela terminal minimum: daftar kontrol pada bantuan `[?]` dan tooltip pada tombol `A-`, `A+`, `Reset` di Setelan `[O]`.
+- Di Setelan `[O]`, tombol `A-` sebaiknya berstatus nonaktif saat mencapai batas bawah, `A+` nonaktif saat batas atas, dan `Reset` nonaktif saat `100%`, agar batas rentang terlihat jelas karena tidak ada pesan atau suara.
+- Jika jendela Setelan `[O]` membuka di atas terminal yang masih terlihat sebagian, perubahan ukuran font sebaiknya langsung tercermin secara langsung (live preview) agar pemain bisa menilai kenyamanan tanpa buka-tutup Setelan berulang kali.
+- Tombol `A-`, `A+`, dan `Reset` di Setelan `[O]` perlu dapat dicapai dan diaktifkan lewat navigasi keyboard jika Setelan mendukung fokus keyboard.
+- Usulan teks Indonesia (`<= 60` karakter per baris):
+  - Label Setelan: `Ukuran font kode: 100%` (22 karakter)
+  - Tooltip `A-`: `Perkecil font kode (Ctrl+-)` (27 karakter)
+  - Tooltip `A+`: `Perbesar font kode (Ctrl++)` (27 karakter)
+  - Tooltip `Reset`: `Kembalikan font kode ke 100% (Ctrl+0)` (37 karakter)
+  - Petunjuk `Ctrl+roda` (di `[?]` atau keterangan Setelan): `Ctrl+roda di editor: ubah ukuran font kode` (42 karakter)
+  - Petunjuk shortcut keyboard (baris tambahan di `[?]`): `Ctrl + '+' / '-' / '0' di editor: ubah atau reset font` (54 karakter)
+
+## 4. Kasus Tepi yang Harus Dites
+
+- **Seleksi teks aktif**: ubah ukuran font saat ada seleksi satu baris, seleksi multi-baris, dan seleksi terbalik (kursor di awal seleksi); pastikan indeks seleksi tidak berubah dan sorotan visual tepat mengikuti tinggi baris serta lebar huruf baru.
+- **Saat Run/replay berjalan**: ubah ukuran font ketika baris aktif sedang disorot; pastikan sorotan baris aktif tetap sejajar dengan baris yang dieksekusi, tidak tertinggal di posisi Y lama, dan tidak mengganggu jalannya simulasi/replay.
+- **Baris error bertanda `"!"`**: ubah ukuran font ke batas bawah dan batas atas ketika ada satu atau beberapa penanda `"!"` (termasuk pada nomor baris 2–3 digit); pastikan `"!"` tetap sejajar vertikal dengan baris error dan tidak bertabrakan dengan angka nomor baris.
+- **Teks panjang / pelipatan baris**: jika editor melipat baris (wrap), pastikan jumlah baris visual terhitung ulang, nomor baris tetap sejajar dengan awal baris logisnya, dan kursor tetap terlihat; jika editor menggulir horizontal (tanpa wrap), pastikan offset scroll horizontal/vertikal disesuaikan agar kursor tidak keluar dari area pandang.
+- **Lebar kolom nomor baris (gutter)**: ubah ukuran font pada kode dengan >9 dan >99 baris; pastikan kolom nomor baris ikut membesar/mengecil agar angka tidak terpotong pada skala maksimum dan tidak menyisakan ruang kosong berlebihan pada skala minimum.
+- **Ubah ukuran jendela terminal**: uji kombinasi ukuran terminal minimum (`260x150` unit UI) dengan font maksimum dan minimum; pastikan tidak terjadi overflow teks ke luar bingkai, tidak ada error perhitungan jumlah baris/kolom terlihat, serta pegangan drag/resize jendela tetap dapat dijangkau.
+- **Roda tanpa `Ctrl` pasca-ubah ukuran**: setelah memperbesar dan memperkecil font, pastikan roda mouse tanpa `Ctrl` tetap menggeser kursor tepat 2 baris dan viewport mengikuti posisi kursor.
+- **Resize jendela game dan toggle layar penuh**: uji transisi `960x600` ke `1920x1080` dan sebaliknya setelah mengubah font; pastikan nilai persen tidak ter-reset, tata letak editor/gutter tetap sejajar, dan jendela terminal tidak terjebak di luar layar.
+- **Persistensi dan nilai batas**: muat ulang game setelah mengubah ukuran font dan uji nilai korup/di luar rentang pada Preferences `"mars-reboot-settings"` (misalnya `0`, `10`, `500`, atau bukan angka); pastikan nilai di-clamp atau jatuh ke default `100%` sejak editor pertama kali tampil.
+- **Input cepat / ditahan**: tahan `Ctrl+'+'`/`'-'` atau putar `Ctrl+roda` cepat melewati batas bawah/atas; pastikan nilai berhenti bersih di batas tanpa flicker layout atau penurunan responsivitas.
+
+## 5. Opsi Terpisah Skala Seluruh UI pada Layar Besar
+
+- **Tidak**, untuk cakupan saat ini.
+- Keluhan utama pengguna tertuju pada besarnya font editor dan visibilitas medan robot di belakang terminal; pengaturan ukuran font kode digabung dengan jendela terminal yang sudah dapat digeser dan diubah ukurannya menyelesaikan inti masalah tersebut secara langsung.
+- Menambah skala global untuk seluruh UI di atas `ExtendViewport(960x600)` berisiko memunculkan regresi luas pada ukuran target klik, keterbacaan HUD, posisi panel modal, serta batas ukuran minimum jendela, sehingga lebih tepat ditunda kecuali muncul keluhan nyata terhadap elemen HUD lain di luar terminal.

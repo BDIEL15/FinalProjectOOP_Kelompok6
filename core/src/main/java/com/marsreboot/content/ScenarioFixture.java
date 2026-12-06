@@ -15,6 +15,8 @@ public class ScenarioFixture {
     private final int actionLimit;
     private final int apiCallLimit;
     private final List<TileFixture> tiles;
+    private final List<Integer> plantTiles;
+    private final List<Integer> activateTiles;
 
     public ScenarioFixture(
         String scenarioId,
@@ -26,6 +28,27 @@ public class ScenarioFixture {
         int actionLimit,
         int apiCallLimit,
         List<TileFixture> tiles
+    ) {
+        this(scenarioId, width, height, robotStartX, robotStartY, initialWaterSupply,
+            actionLimit, apiCallLimit, tiles, List.of(), List.of());
+    }
+
+    /**
+     * {@code plantTiles} and {@code activateTiles} are tile indices ({@code y * width + x});
+     * activation targets keep their order, which is the order get_targets() reports.
+     */
+    public ScenarioFixture(
+        String scenarioId,
+        int width,
+        int height,
+        int robotStartX,
+        int robotStartY,
+        int initialWaterSupply,
+        int actionLimit,
+        int apiCallLimit,
+        List<TileFixture> tiles,
+        List<Integer> plantTiles,
+        List<Integer> activateTiles
     ) {
         if (scenarioId == null || scenarioId.isBlank()) {
             throw new IllegalArgumentException("Scenario ID cannot be empty.");
@@ -79,6 +102,24 @@ public class ScenarioFixture {
         this.actionLimit = actionLimit;
         this.apiCallLimit = apiCallLimit;
         this.tiles = List.copyOf(tiles);
+        this.plantTiles = List.copyOf(plantTiles);
+        this.activateTiles = List.copyOf(activateTiles);
+        for (int index : this.plantTiles) checkIndex(index);
+        for (int index : this.activateTiles) checkIndex(index);
+    }
+
+    private void checkIndex(int index) {
+        if (index < 0 || index >= width * height) {
+            throw new IllegalArgumentException("Target tile outside the grid.");
+        }
+    }
+
+    public List<Integer> getPlantTiles() {
+        return plantTiles;
+    }
+
+    public List<Integer> getActivateTiles() {
+        return activateTiles;
     }
 
     public String getScenarioId() {

@@ -59,7 +59,7 @@ graph TD
 
 ## 2. Lifecycle Game & Screen (Pewarisan)
 
-Alur layar memakai kelas dasar libGDX: [`MarsRebootGame`](core/src/main/java/com/marsreboot/MarsRebootGame.java) membuka [`TitleScreen`](core/src/main/java/com/marsreboot/TitleScreen.java), lalu [`HomeScreen`](core/src/main/java/com/marsreboot/HomeScreen.java) (masuk, daftar, tamu, setelan, papan skor), lalu [`HabitatScreen`](core/src/main/java/com/marsreboot/habitat/HabitatScreen.java). Layar sebelumnya selalu di-dispose. Satu `ScoreBackendClient` dipakai bersama dari Home sampai Habitat.
+Alur layar memakai kelas dasar libGDX: [`MarsRebootGame`](core/src/main/java/com/marsreboot/MarsRebootGame.java) membuka [`TitleScreen`](core/src/main/java/com/marsreboot/TitleScreen.java), lalu [`HomeScreen`](core/src/main/java/com/marsreboot/HomeScreen.java) (masuk, daftar, tamu, setelan, papan skor), lalu [`HabitatScreen`](core/src/main/java/com/marsreboot/habitat/HabitatScreen.java). Tombol Keluar di Home dan Habitat kembali ke `TitleScreen` (menu Mulai/Keluar); hanya layar judul yang menutup game dari menu. Layar sebelumnya selalu di-dispose. Satu `ScoreBackendClient` dipakai bersama dari Home sampai Habitat.
 
 ```mermaid
 classDiagram
@@ -82,9 +82,10 @@ classDiagram
     ScreenAdapter <|-- HomeScreen
     ScreenAdapter <|-- HabitatScreen
     TextArea <|-- PythonCodeArea
+    ExitConfirmationHost <|.. TitleScreen
     ExitConfirmationHost <|.. HomeScreen
     ExitConfirmationHost <|.. HabitatScreen
-    MarsRebootGame --> TitleScreen : create()
+    MarsRebootGame --> TitleScreen : create() / showTitle()
     MarsRebootGame --> HomeScreen : showHome()
     MarsRebootGame --> HabitatScreen : startMission()
     MarsRebootGame *-- ScoreBackendClient
@@ -431,7 +432,7 @@ Lalu dari root clone pada Windows:
 
 ## 12. Status & Progres Pengerjaan
 
-Pembaruan: **30 November 2026** (perbaikan bug + puzzle tambahan `B1 — Akar Kebun`). P1–P5 dan B1 terhubung ke terminal Python nyata, dialog, cutscene, dan worker backend non-blocking; P6–P9, save lintas restart, playtest manusia, `bundleWindows` terbaru, dan komputer kedua belum selesai. Handoff terakhir di [TASKS](TASKS.md) dan bukti di [VERIFICATION](VERIFICATION.md) menjadi acuan.
+Pembaruan: **6 Desember 2026** (puzzle bonus `B2`–`B4` untuk latihan `list`, `while`, dan `def` + `return`, menyusul `B1 — Akar Kebun`). P1–P5 dan B1–B4 terhubung ke terminal Python nyata, dialog, cutscene, dan worker backend non-blocking; P6–P9, save lintas restart, playtest manusia, `bundleWindows` terbaru, dan komputer kedua belum selesai. Handoff terakhir di [TASKS](TASKS.md) dan bukti di [VERIFICATION](VERIFICATION.md) menjadi acuan.
 
 **Legenda:** ✅ selesai untuk cakupan tertulis · 🟡 sebagian · ⬜ belum selesai/menunggu keputusan · ⛔ terhambat.
 
@@ -457,7 +458,7 @@ Pembaruan: **30 November 2026** (perbaikan bug + puzzle tambahan `B1 — Akar Ke
 | ⬜ | Save kode/progres lintas sesi dan retry skor, jika dipilih | 1 + 4 | Pilih kebijakan dahulu, lalu uji buka ulang, data rusak, profil dan jaringan. M-22. |
 | 🟡 | Empat pilar OOP dan minimal enam pattern pada kode/demo | Semua | [Audit source](docs/mars/OOP_AUDIT.md): Command dan Strategy terimplementasi/teruji lokal. Empat kandidat lain, validasi materi dan demo masih terbuka. M-23. |
 | 🟡 | Aset, audio, aksesibilitas dan UX produksi | 3 — Dunia/UI | Placeholder dan visual dasar ada; font ukuran kecil, audio serta validasi lengkap masih terbuka. M-24/M-30. |
-| ⬜ | Puzzle 5–9, misi pompa, dan penutup | 2 + 1 + 3 | Rinci kontrak/fixture lanjutan lalu uji seluruh skenario. Target tetap 9 puzzle. M-26–29. |
+| 🟡 | Puzzle 5–9, misi pompa, dan penutup | 2 + 1 + 3 | 6 Des 2026: P5–P9, bonus B1–B4, bar penjemputan, dan cutscene penutup terimplementasi dan teruji otomatis (aturan di RULES.md §16–17). Masih perlu playtest manusia dan skor Railway P6–P9. M-26–29. |
 | ⬜ | Playtest manusia dan perbaikan berdasarkan observasi | Semua; pencatat 2 | Belum ada hasil playtest nyata. M-25/M-31. |
 | ⬜ | Paket rilis pada komputer anggota lain | 4, didukung semua | Uji artefak final, runtime dan koneksi backend dengan panduan yang dapat diikuti. M-06/M-32. |
 | ⬜ | Kelengkapan dan pengumpulan luaran SOP | Semua; editor 2 | Proposal/PMP/GDD, laporan, kontribusi, video dan kredit; status pengumpulan belum dibuktikan. M-33. |

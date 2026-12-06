@@ -1,0 +1,579 @@
+Kamu Antigravity, reviewer kode untuk mars_reboot.py (Java/libGDX + runner CPython). JANGAN memakai tool apa pun. Jawab HANYA dengan markdown format di akhir.
+
+Konteks: Claude menambah puzzle utama P6–P9 dengan mekanik baru. Java memiliki semua aturan; runner.py hanya adapter. Dialog P6–P9 memakai draf kamu sebelumnya. Hint kamu tidak dipakai karena memakai arah "up"/"right" yang tidak ada (API hanya north/east/south/west). Batas P8 dinaikkan dari 56 ke 90 karena DFS benar dengan urutan arah lain butuh sampai 89 aksi (dihitung untuk 24 urutan). Test yang dijalankan Claude: waterPuzzleTest PASS (164 asersi, termasuk total acuan P6 78, P7 58, P8 92, P9 46; bug starter P8 berakhir LIMIT_EXCEEDED; DFS di P9 kehabisan aksi), dialogueTest PASS.
+
+Tugas: cari bug nyata (aturan bisa diakali, validasi kurang, status salah, API bocor ke puzzle lain, mutasi parsial, nilai balik salah, celah di runner.py), dan celah test. Jangan mengklaim menjalankan apa pun.
+
+Format:
+## Ringkasan
+## Temuan
+Bernomor: [bug/saran/nit] file — masalah — perbaikan konkret. "Tidak ada" jika kosong.
+## Yang sudah benar (maks 5)
+
+=== FILE BARU ===
+--- core/src/main/java/com/marsreboot/robot/TargetEvaluation.java
+package com.marsreboot.robot;
+
+import static com.marsreboot.robot.RobotSimulation.*;
+
+/** Success when every plant or activation target is done; the messages name the goal. */
+public final class TargetEvaluation implements EvaluationStrategy {
+    private final String done, missing;
+
+    private TargetEvaluation(String done, String missing) {
+        this.done = done;
+        this.missing = missing;
+    }
+
+    public static TargetEvaluation planting() {
+        return new TargetEvaluation("Semua petak tanam sudah ditanami.", "Masih ada petak tanam yang kosong.");
+    }
+
+    public static TargetEvaluation activation() {
+        return new TargetEvaluation("Semua target sudah diaktifkan.", "Masih ada target yang belum diaktifkan.");
+    }
+
+    @Override public Evaluation evaluate(Snapshot snapshot) {
+        boolean complete = snapshot.remainingTargets().isEmpty();
+        return new Evaluation(complete ? Outcome.SUCCESS : Outcome.INCOMPLETE, complete ? done : missing);
+    }
+}
+--- core/src/main/java/com/marsreboot/content/GridPuzzleConfig.java
+package com.marsreboot.content;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * A map puzzle whose goal is planting seeds or activating targets (valves, doors, pumps).
+ * Walls are the same in every scenario; only the targets change. Indices are {@code y * width + x}.
+ */
+public record GridPuzzleConfig(
+    String puzzleId,
+    int rulesVersion,
+    int fixtureVersion,
+    int width,
+    int height,
+    int robotStartX,
+    int robotStartY,
+    int actionLimit,
+    int apiCallLimit,
+    Set<Integer> blockedTilePositions,
+    Goal goal,
+    List<List<Integer>> targetsPerScenario,
+    String scenarioPrefix
+) {
+    public enum Goal { PLANT, ACTIVATE }
+
+    public GridPuzzleConfig {
+        if (puzzleId == null || puzzleId.isBlank() || scenarioPrefix == null || scenarioPrefix.isBlank()) {
+            throw new IllegalArgumentException("Puzzle ID and scenario prefix cannot be empty.");
+        }
+        if (goal == null || targetsPerScenario == null || targetsPerScenario.isEmpty()) {
+            throw new IllegalArgumentException("Grid puzzle needs a goal and at least one scenario.");
+        }
+        blockedTilePositions = Set.copyOf(blockedTilePositions);
+        targetsPerScenario = targetsPerScenario.stream().map(List::copyOf).toList();
+        int start = robotStartY * width + robotStartX;
+        for (List<Integer> targets : targetsPerScenario) {
+            if (targets.isEmpty()) throw new IllegalArgumentException("Each scenario needs a target.");
+            for (int index : targets) {
+                if (index < 0 || index >= width * height || blockedTilePositions.contains(index)) {
+                    throw new IllegalArgumentException("Target " + index + " is not a passable tile.");
+                }
+                if (goal == Goal.PLANT && index == start) {
+                    throw new IllegalArgumentException("A plant target cannot be the start tile.");
+                }
+            }
+        }
+    }
+}
+--- core/src/main/java/com/marsreboot/content/GridPuzzleFactory.java
+package com.marsreboot.content;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class GridPuzzleFactory extends PuzzleFactory<GridPuzzleConfig> {
+
+    @Override
+    public PuzzleDefinition createPuzzle(GridPuzzleConfig config) {
+        List<ScenarioFixture> scenarios = new ArrayList<>();
+        for (int i = 0; i < config.targetsPerScenario().size(); i++) {
+            List<TileFixture> tiles = new ArrayList<>();
+            for (int y = 0; y < config.height(); y++) {
+                for (int x = 0; x < config.width(); x++) {
+                    boolean passable = !config.blockedTilePositions().contains(y * config.width() + x);
+                    tiles.add(new TileFixture(x, y, passable, TileFixture.CropState.EMPTY, false));
+                }
+            }
+            List<Integer> targets = config.targetsPerScenario().get(i);
+            boolean plant = config.goal() == GridPuzzleConfig.Goal.PLANT;
+            scenarios.add(new ScenarioFixture(
+                config.scenarioPrefix() + "-" + (char) ('a' + i),
+                config.width(), config.height(),
+                config.robotStartX(), config.robotStartY(),
+                0, config.actionLimit(), config.apiCallLimit(),
+                tiles,
+                plant ? targets : List.of(),
+                plant ? List.of() : targets));
+        }
+        return new PuzzleDefinition(config.puzzleId(), config.rulesVersion(), config.fixtureVersion(),
+            scenarios, new ScenarioGoal(0, 0));
+    }
+}
+=== DIFF ===
+diff --git a/assets/python/runner.py b/assets/python/runner.py
+index a8f45b7..353458e 100644
+--- a/assets/python/runner.py
++++ b/assets/python/runner.py
+@@ -111,11 +111,35 @@ def get_pos():
+     return tuple(call("get_pos", []))
+ 
+ 
++def plant():
++    return call("plant", [])
++
++
++def can_plant():
++    return call("can_plant", [])
++
++
++def activate():
++    return call("activate", [])
++
++
++def get_targets():
++    return [tuple(target) for target in call("get_targets", [])]
++
++
++def is_blocked(x, y):
++    if type(x) is not int or type(y) is not int:
++        raise TypeError("is_blocked(x, y) butuh dua bilangan bulat")
++    return call("is_blocked", [x, y])
++
++
+ sys.stdout = sys.stderr = Output()
+ send("ready", {})
+ try:
+     namespace = dict(__builtins__=builtins, __name__="__main__", move=move, harvest=harvest,
+-                     can_harvest=can_harvest, get_pos=get_pos, water=water, needs_water=needs_water)
++                     can_harvest=can_harvest, get_pos=get_pos, water=water, needs_water=needs_water,
++                     plant=plant, can_plant=can_plant, activate=activate, get_targets=get_targets,
++                     is_blocked=is_blocked)
+     exec(compile(packet["payload"]["source"], "solusi_p1.py", "exec"), namespace)
+ except BaseException as error:
+     line = getattr(error, "lineno", None)
+diff --git a/core/src/main/java/com/marsreboot/content/ScenarioFixture.java b/core/src/main/java/com/marsreboot/content/ScenarioFixture.java
+index 40f7c1a..91bfa61 100644
+--- a/core/src/main/java/com/marsreboot/content/ScenarioFixture.java
++++ b/core/src/main/java/com/marsreboot/content/ScenarioFixture.java
+@@ -15,6 +15,8 @@ public class ScenarioFixture {
+     private final int actionLimit;
+     private final int apiCallLimit;
+     private final List<TileFixture> tiles;
++    private final List<Integer> plantTiles;
++    private final List<Integer> activateTiles;
+ 
+     public ScenarioFixture(
+         String scenarioId,
+@@ -26,6 +28,27 @@ public class ScenarioFixture {
+         int actionLimit,
+         int apiCallLimit,
+         List<TileFixture> tiles
++    ) {
++        this(scenarioId, width, height, robotStartX, robotStartY, initialWaterSupply,
++            actionLimit, apiCallLimit, tiles, List.of(), List.of());
++    }
++
++    /**
++     * {@code plantTiles} and {@code activateTiles} are tile indices ({@code y * width + x});
++     * activation targets keep their order, which is the order get_targets() reports.
++     */
++    public ScenarioFixture(
++        String scenarioId,
++        int width,
++        int height,
++        int robotStartX,
++        int robotStartY,
++        int initialWaterSupply,
++        int actionLimit,
++        int apiCallLimit,
++        List<TileFixture> tiles,
++        List<Integer> plantTiles,
++        List<Integer> activateTiles
+     ) {
+         if (scenarioId == null || scenarioId.isBlank()) {
+             throw new IllegalArgumentException("Scenario ID cannot be empty.");
+@@ -79,6 +102,24 @@ public class ScenarioFixture {
+         this.actionLimit = actionLimit;
+         this.apiCallLimit = apiCallLimit;
+         this.tiles = List.copyOf(tiles);
++        this.plantTiles = List.copyOf(plantTiles);
++        this.activateTiles = List.copyOf(activateTiles);
++        for (int index : this.plantTiles) checkIndex(index);
++        for (int index : this.activateTiles) checkIndex(index);
++    }
++
++    private void checkIndex(int index) {
++        if (index < 0 || index >= width * height) {
++            throw new IllegalArgumentException("Target tile outside the grid.");
++        }
++    }
++
++    public List<Integer> getPlantTiles() {
++        return plantTiles;
++    }
++
++    public List<Integer> getActivateTiles() {
++        return activateTiles;
+     }
+ 
+     public String getScenarioId() {
+diff --git a/core/src/main/java/com/marsreboot/robot/RobotSimulation.java b/core/src/main/java/com/marsreboot/robot/RobotSimulation.java
+index ebfb718..da59352 100644
+--- a/core/src/main/java/com/marsreboot/robot/RobotSimulation.java
++++ b/core/src/main/java/com/marsreboot/robot/RobotSimulation.java
+@@ -1,7 +1,9 @@
+ package com.marsreboot.robot;
+ 
++import java.util.ArrayList;
+ import java.util.HashMap;
+ import java.util.HashSet;
++import java.util.List;
+ import java.util.Map;
+ import java.util.Objects;
+ import java.util.Set;
+@@ -19,7 +21,13 @@ public final class RobotSimulation {
+     public record Fixture(int width, int height, Position start,
+                           Map<Position, Crop> crops, Set<Position> blocked,
+                           Set<Position> harvestTargets, int actionLimit, int apiCallLimit,
+-                          Set<Position> waterTargets, int waterSupply) {
++                          Set<Position> waterTargets, int waterSupply,
++                          Set<Position> plantTargets, List<Position> activateTargets) {
++        public Fixture(int width,int height,Position start,Map<Position,Crop> crops,Set<Position> blocked,
++                       Set<Position> harvestTargets,int actionLimit,int apiCallLimit,
++                       Set<Position> waterTargets,int waterSupply) {
++            this(width,height,start,crops,blocked,harvestTargets,actionLimit,apiCallLimit,waterTargets,waterSupply,Set.of(),List.of());
++        }
+         public Fixture(int width,int height,Position start,Map<Position,Crop> crops,Set<Position> blocked,
+                        Set<Position> harvestTargets,int actionLimit,int apiCallLimit) {
+             this(width,height,start,crops,blocked,harvestTargets,actionLimit,apiCallLimit,Set.of(),0);
+@@ -30,6 +38,11 @@ public final class RobotSimulation {
+             blocked = Set.copyOf(blocked);
+             harvestTargets = Set.copyOf(harvestTargets);
+             waterTargets = Set.copyOf(waterTargets);
++            plantTargets = Set.copyOf(plantTargets);
++            activateTargets = List.copyOf(activateTargets);
++            if (Set.copyOf(activateTargets).size() != activateTargets.size()) {
++                throw new IllegalArgumentException("Activation targets must be distinct.");
++            }
+             if (waterSupply < 0) throw new IllegalArgumentException("Water supply cannot be negative.");
+             if (width <= 0 || height <= 0 || actionLimit <= 0 || apiCallLimit <= 0) {
+                 throw new IllegalArgumentException("Dimensions and limits must be positive.");
+@@ -47,8 +60,18 @@ public final class RobotSimulation {
+                     throw new IllegalArgumentException("Crop must be inside a passable cell.");
+                 }
+             }
+-            if (harvestTargets.isEmpty() == waterTargets.isEmpty()) {
+-                throw new IllegalArgumentException("Fixture needs exactly one goal: harvest or watering.");
++            int goals = (harvestTargets.isEmpty() ? 0 : 1) + (waterTargets.isEmpty() ? 0 : 1)
++                + (plantTargets.isEmpty() ? 0 : 1) + (activateTargets.isEmpty() ? 0 : 1);
++            if (goals != 1) {
++                throw new IllegalArgumentException("Fixture needs exactly one goal: harvest, watering, planting or activation.");
++            }
++            for (Position position : plantTargets) {
++                if (!inside(position,width,height) || blocked.contains(position) || crops.containsKey(position))
++                    throw new IllegalArgumentException("Plant target must be an empty passable cell.");
++            }
++            for (Position position : activateTargets) {
++                if (!inside(position,width,height) || blocked.contains(position))
++                    throw new IllegalArgumentException("Activation target must be inside a passable cell.");
+             }
+             for (Position position : waterTargets) {
+                 if (!inside(position,width,height) || blocked.contains(position))
+@@ -92,6 +115,8 @@ public final class RobotSimulation {
+     private final Map<Position, Crop> crops = new HashMap<>();
+     private final Set<Position> remainingTargets = new HashSet<>();
+     private final Set<Position> dryCells = new HashSet<>();
++    /** Activation targets still waiting, in fixture order (get_targets() returns them in this order). */
++    private final List<Position> pendingActivations = new ArrayList<>();
+     private int waterRemaining, waterUsed;
+     private Position robot;
+     private int actionCount;
+@@ -165,6 +190,50 @@ public final class RobotSimulation {
+         return true;
+     }
+ 
++    /** Plants a seed on a plant target that is still empty. */
++    public boolean plant() {
++        beginCall(); chargeAction();
++        if (!fixture.plantTargets().contains(robot) || !remainingTargets.contains(robot)) {
++            message = fixture.plantTargets().contains(robot) ? "Petak ini sudah ditanami." : "Bukan petak tanam.";
++            return false;
++        }
++        crops.put(robot, Crop.YOUNG);
++        remainingTargets.remove(robot);
++        message = "Bibit ditanam.";
++        return true;
++    }
++
++    /** True on a plant target that has no seed yet. Free sensor. */
++    public boolean canPlant() {
++        beginCall();
++        return fixture.plantTargets().contains(robot) && remainingTargets.contains(robot);
++    }
++
++    /** Activates the valve, door or pump under the rover. */
++    public boolean activate() {
++        beginCall(); chargeAction();
++        if (!pendingActivations.remove(robot)) {
++            message = fixture.activateTargets().contains(robot) ? "Target ini sudah aktif." : "Tidak ada yang bisa diaktifkan di sini.";
++            return false;
++        }
++        remainingTargets.remove(robot);
++        message = "Target diaktifkan.";
++        return true;
++    }
++
++    /** Activation targets not yet activated, in fixture order. Free sensor. */
++    public List<Position> getTargets() {
++        beginCall();
++        return List.copyOf(pendingActivations);
++    }
++
++    /** True for a wall or a cell outside the map. Free sensor. */
++    public boolean isBlocked(int x, int y) {
++        beginCall();
++        Position position = new Position(x, y);
++        return !inside(position, fixture.width(), fixture.height()) || fixture.blocked().contains(position);
++    }
++
+     public Position getPos() {
+         beginCall();
+         return robot;
+@@ -175,7 +244,10 @@ public final class RobotSimulation {
+ 
+     /** Puzzle policy is evaluated only on normal completion; failed young harvests remain charged. */
+     public Snapshot finish(boolean rejectYoungHarvest) {
+-        EvaluationStrategy goals = fixture.waterTargets().isEmpty() ? new HarvestEvaluation() : new IrrigationEvaluation();
++        EvaluationStrategy goals = !fixture.waterTargets().isEmpty() ? new IrrigationEvaluation()
++            : !fixture.plantTargets().isEmpty() ? TargetEvaluation.planting()
++            : !fixture.activateTargets().isEmpty() ? TargetEvaluation.activation()
++            : new HarvestEvaluation();
+         return finish(rejectYoungHarvest ? new MatureHarvestEvaluation(goals) : goals);
+     }
+ 
+@@ -197,6 +269,9 @@ public final class RobotSimulation {
+         remainingTargets.clear();
+         remainingTargets.addAll(fixture.harvestTargets());
+         remainingTargets.addAll(fixture.waterTargets());
++        remainingTargets.addAll(fixture.plantTargets());
++        remainingTargets.addAll(fixture.activateTargets());
++        pendingActivations.clear(); pendingActivations.addAll(fixture.activateTargets());
+         dryCells.clear(); dryCells.addAll(fixture.waterTargets());
+         waterRemaining = fixture.waterSupply(); waterUsed = 0;
+         actionCount = apiCallCount = moveCount = harvestCount = invalidHarvestCount = 0;
+diff --git a/core/src/main/java/com/marsreboot/runtime/PythonRuntime.java b/core/src/main/java/com/marsreboot/runtime/PythonRuntime.java
+index d9e1100..07e206c 100644
+--- a/core/src/main/java/com/marsreboot/runtime/PythonRuntime.java
++++ b/core/src/main/java/com/marsreboot/runtime/PythonRuntime.java
+@@ -5,6 +5,8 @@ import com.marsreboot.robot.RobotSimulation;
+ import com.marsreboot.robot.MoveCommand;
+ import com.marsreboot.robot.HarvestCommand;
+ import com.marsreboot.robot.WaterCommand;
++import com.marsreboot.robot.PlantCommand;
++import com.marsreboot.robot.ActivateCommand;
+ import com.marsreboot.robot.RobotCommand;
+ import com.marsreboot.robot.RobotSimulation.Snapshot;
+ import com.marsreboot.runtime.RunCoordinator.*;
+@@ -155,7 +157,7 @@ public final class PythonRuntime implements Bridge {
+                         JsonValue args = required(payload,"args");
+                         if (!args.isArray()) throw new IOException("Argumen bukan array.");
+                         String name = string(payload,"name");
+-                        int arity = name.equals("move") ? 1 : 0;
++                        int arity = name.equals("move") ? 1 : name.equals("is_blocked") ? 2 : 0;
+                         if (args.size != arity) throw new IOException("Jumlah argumen API tidak sah.");
+                         JsonValue result = null;
+                         RobotCommand command = null;
+@@ -171,6 +173,29 @@ public final class PythonRuntime implements Bridge {
+                                 if (name.equals("water")) command = new WaterCommand();
+                                 else result = new JsonValue(simulation.needsWater());
+                             }
++                            case "plant", "can_plant" -> {
++                                if (!puzzle.planting()) throw new IOException("API tanam hanya tersedia pada puzzle tanam (P6).");
++                                if (name.equals("plant")) command = new PlantCommand();
++                                else result = new JsonValue(simulation.canPlant());
++                            }
++                            case "activate" -> {
++                                if (!puzzle.activating()) throw new IOException("activate() hanya tersedia pada puzzle P7-P9.");
++                                command = new ActivateCommand();
++                            }
++                            case "get_targets" -> {
++                                if (!puzzle.activating()) throw new IOException("get_targets() hanya tersedia pada puzzle P7-P9.");
++                                result = new JsonValue(JsonValue.ValueType.array);
++                                for (var target : simulation.getTargets()) {
++                                    JsonValue pair = new JsonValue(JsonValue.ValueType.array);
++                                    pair.addChild(new JsonValue((long) target.x())); pair.addChild(new JsonValue((long) target.y()));
++                                    result.addChild(pair);
++                                }
++                            }
++                            case "is_blocked" -> {
++                                if (!puzzle.mapSensor()) throw new IOException("is_blocked() hanya tersedia pada puzzle P9.");
++                                if (!args.get(0).isLong() || !args.get(1).isLong()) throw new IOException("is_blocked(x, y) butuh dua bilangan bulat.");
++                                result = new JsonValue(simulation.isBlocked((int) args.get(0).asLong(), (int) args.get(1).asLong()));
++                            }
+                             case "get_pos" -> {
+                                 var position = simulation.getPos(); result = new JsonValue(JsonValue.ValueType.array);
+                                 result.addChild(new JsonValue((long)position.x())); result.addChild(new JsonValue((long)position.y()));
+=== KATALOG P6-P9 ===
+            case "puzzle-6" -> GRID_FACTORY.createPuzzle(
+                new GridPuzzleConfig(
+                    puzzleId, rulesVersion, fixtureVersion,
+                    7, 5, 0, 0, 34, 1024,
+                    blockedExcept(7, 5,
+                        0, 1, 2, 3, 4, 5, 6,        // y=0: bed 1
+                        13,                         // (6,1)
+                        14, 15, 16, 17, 18, 19, 20, // y=2: bed 2
+                        21,                         // (0,3)
+                        28, 29, 30, 31, 32, 33, 34), // y=4: bed 3
+                    GridPuzzleConfig.Goal.PLANT,
+                    List.of(
+                        List.of(3, 19, 15, 32),
+                        List.of(1, 6, 17, 34),
+                        List.of(5, 14, 30, 33)
+                    ),
+                    "p6"
+                )
+            );
+
+            // P7 Periksa Jalur Pompa (list/tuple): open 7x5 field, three valves in get_targets() order.
+            case "puzzle-7" -> GRID_FACTORY.createPuzzle(
+                new GridPuzzleConfig(
+                    puzzleId, rulesVersion, fixtureVersion,
+                    7, 5, 0, 0, 26, 1024,
+                    Set.of(),
+                    GridPuzzleConfig.Goal.ACTIVATE,
+                    List.of(
+                        List.of(23, 33, 13), // (2,3) (5,4) (6,1)
+                        List.of(4, 29, 27),  // (4,0) (1,4) (6,3)
+                        List.of(17, 28, 5)   // (3,2) (0,4) (5,0)
+                    ),
+                    "p7"
+                )
+            );
+
+            // P8 Lorong Buntu (set + debugging): fixed maze, exit door differs per scenario.
+            case "puzzle-8" -> GRID_FACTORY.createPuzzle(
+                new GridPuzzleConfig(
+                    puzzleId, rulesVersion, fixtureVersion,
+                    7, 5, 0, 0, 90, 1024, // any correct DFS direction order fits; a DFS without a visited set does not
+                    blockedExcept(7, 5,
+                        28, 29, 30, 32, 33, 34, // y=4: ...#...
+                        21, 23, 25, 27,         // y=3: .#.#.#.
+                        14, 16, 17, 18, 20,     // y=2: .#...#.
+                        7, 12, 13,              // y=1: .####..
+                        0, 1, 2, 4, 5, 6),      // y=0: ...#...
+                    GridPuzzleConfig.Goal.ACTIVATE,
+                    List.of(List.of(34), List.of(6), List.of(32)),
+                    "p8"
+                )
+            );
+
+            // P9 Pulihkan Pompa Utama (queue/BFS): fixed maze, pump differs, limit = shortest route + 1.
+            case "puzzle-9" -> GRID_FACTORY.createPuzzle(
+                new GridPuzzleConfig(
+                    puzzleId, rulesVersion, fixtureVersion,
+                    7, 5, 0, 0, 17, 1024,
+                    blockedExcept(7, 5,
+                        28, 29, 30, 31, 33, 34, // y=4: ....#..
+                        21, 24, 25, 26,         // y=3: .##...#
+                        14, 15, 16, 19, 20,     // y=2: ...##..
+                        8, 10, 11, 12,          // y=1: #.#...#
+                        0, 1, 3, 5, 6),         // y=0: ..#.#..
+                    GridPuzzleConfig.Goal.ACTIVATE,
+                    List.of(List.of(34), List.of(6), List.of(19)),
+                    "p9"
+                )
+            );
+
+            default -> throw new IllegalArgumentException(
+=== SOLUSI ACUAN ===
+=====SIX
+def rawat_bed(arah):
+    for i in range(6):
+        move(arah)
+        if can_plant():
+            plant()
+
+def naik():
+    move("north")
+    move("north")
+
+rawat_bed("east")
+naik()
+rawat_bed("west")
+naik()
+rawat_bed("east")
+=====SEVEN
+def pergi_ke(tujuan):
+    tx, ty = tujuan
+    x, y = get_pos()
+    while x < tx:
+        move("east")
+        x += 1
+    while x > tx:
+        move("west")
+        x -= 1
+    while y < ty:
+        move("north")
+        y += 1
+    while y > ty:
+        move("south")
+        y -= 1
+
+for titik in get_targets():
+    pergi_ke(titik)
+    activate()
+=====EIGHT
+dikunjungi = set()
+balik = {"north": "south", "east": "west", "south": "north", "west": "east"}
+
+def jelajah():
+    dikunjungi.add(get_pos())
+    if get_pos() in get_targets():
+        activate()
+        return True
+    for arah in ["north", "east", "south", "west"]:
+        if move(arah):
+            if get_pos() not in dikunjungi and jelajah():
+                return True
+            move(balik[arah])
+    return False
+
+jelajah()
+=====NINE
+def cari_rute(awal, tujuan):
+    langkah = {"north": (0, 1), "east": (1, 0), "south": (0, -1), "west": (-1, 0)}
+    antrean = [awal]
+    asal = {awal: None}
+    i = 0
+    while i < len(antrean):
+        x, y = antrean[i]
+        i += 1
+        for arah, (dx, dy) in langkah.items():
+            berikut = (x + dx, y + dy)
+            if berikut not in asal and not is_blocked(berikut[0], berikut[1]):
+                asal[berikut] = ((x, y), arah)
+                antrean.append(berikut)
+    rute = []
+    titik = tujuan
+    while asal[titik] is not None:
+        titik, arah = asal[titik]
+        rute.append(arah)
+    rute.reverse()
+    return rute
+
+for arah in cari_rute(get_pos(), get_targets()[0]):
+    move(arah)
+activate()

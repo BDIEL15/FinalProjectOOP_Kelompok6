@@ -1,0 +1,33 @@
+Kamu Antigravity, kolaborator desain soal dan penulis dialog untuk game edukasi Python mars_reboot.py (Java/libGDX). JANGAN memakai tool apa pun. Semua konteks ada di bawah. Jawab HANYA dengan dua bagian dalam format di akhir.
+
+KONTEKS: Astronaut terdampar di Mars; rover diprogram dengan Python untuk memulihkan habitat. Puzzle utama P1–P5 (panen, for, sensor, irigasi, multi-skenario) dan bonus B1–B4 sudah ada. Sekarang Claude menambah puzzle utama terakhir P6–P9 (cerita: panen → irigasi → tanam → jalur pompa → pompa utama pulih, lalu astronaut bisa dijemput). Peta 7x5, (0,0) kiri bawah, y=4 atas. Biaya: move(arah) -> True/False (1 aksi, gagal tetap 1 aksi). get_pos() gratis.
+
+API baru (diputuskan Claude atas permintaan pengguna):
+- plant() 1 aksi: tanam bibit di petak tanam kosong; can_plant() gratis: True jika rover di petak tanam yang belum ditanami. (P6)
+- activate() 1 aksi: aktifkan katup/pintu/pompa di petak rover; get_targets() gratis: list tuple (x, y) target yang belum aktif. (P7–P9)
+- is_blocked(x, y) gratis: True jika (x,y) dinding atau di luar peta. (hanya P9)
+
+P6 Rutinitas Perawatan (def + parameter): tiga bed horizontal y=0, y=2, y=4 (x 0..6) disambung (6,1) dan (0,3). Mulai (0,0). 4 petak tanam per skenario, 3 skenario berbeda; batas 34 aksi. Acuan: def rawat_bed(arah) yang maju 6 langkah dan tanam bila can_plant(); naik dua langkah antar bed. 26 aksi/skenario.
+P7 Periksa Jalur Pompa (list/tuple koordinat): peta terbuka 7x5. get_targets() memberi 3 katup berurutan (beda tiap skenario). Acuan: def pergi_ke(tujuan) memecah tuple tx, ty dan memakai get_pos(); for titik in get_targets(): pergi_ke(titik); activate(). Batas 26 aksi.
+P8 Lorong Buntu (set + debugging): labirin 7x5 tetap, pintu keluar berbeda tiap skenario, rover tidak tahu dindingnya (tanpa is_blocked). Acuan: jelajah DFS rekursif dengan set dikunjungi, mundur bila buntu, activate() di pintu. Kode awal sengaja berisi bug: lupa mencatat petak yang dikunjungi sehingga rover bolak-balik sampai batas aksi. Batas 56 aksi.
+P9 Pulihkan Pompa Utama (antrean/BFS): labirin lain, pompa berbeda tiap skenario, batas 17 aksi = rute terpendek + 1, jadi coba-coba/DFS kehabisan aksi. is_blocked(x, y) gratis untuk merencanakan rute dulu dengan antrean (list + indeks), lalu jalan dan activate(). Strategi lain sah jika muat batas.
+
+TUGAS 1 — dialog JSON untuk SIX, SEVEN, EIGHT, NINE. Aturan WAJIB (diuji otomatis):
+- Pembicara hanya ASTRONAUT dan ROVER, keduanya muncul di before dan di after.
+- Mood ASTRONAUT: worried, shocked, despairing, sad, tired, curious, relieved, determined. Mood ROVER: normal, happy, confused, alert. Mood lain DILARANG.
+- before 5–7 baris, after 2–4 baris. Tiap teks maksimal 120 karakter. Hanya karakter ASCII + huruf Indonesia biasa; jangan pakai emoji, tanda kutip miring, atau elipsis unicode.
+- Placeholder yang boleh: {actions} (batas aksi), {scenarios} (jumlah skenario), {targets}. Wajib ada frasa persis "{actions} aksi" di salah satu baris, dan {scenarios} disebut.
+- Jangan menuliskan solusi lengkap. Boleh menyebut nama fungsi API dan konsep (def, list, tuple, set, antrean).
+- after NINE menutup cerita pompa: pompa utama menyala, habitat pulih; jangan menjanjikan puzzle berikutnya (sesi lain membuat cutscene penjemputan).
+Format persis seperti contoh:
+"B2": {"before": [{"speaker": "ASTRONAUT", "mood": "curious", "text": "..."}], "after": [...]}
+
+TUGAS 2 — review singkat rancangan P6–P9: kesulitan berurutan masuk akal? celah atau kebingungan pemain? saran nama/hint (3 hint bertingkat per puzzle: konsep, API, kerangka parsial tanpa solusi penuh).
+
+FORMAT JAWABAN:
+## DIALOG
+```json
+{ "SIX": {...}, "SEVEN": {...}, "EIGHT": {...}, "NINE": {...} }
+```
+## REVIEW
+(poin bernomor, lalu HINTS per puzzle: P6 1/2/3, P7 1/2/3, P8 1/2/3, P9 1/2/3)

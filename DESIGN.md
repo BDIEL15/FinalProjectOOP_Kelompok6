@@ -12,7 +12,10 @@ Pemain memahami masalah lewat inspeksi, mengubah program, lalu melihat akibatnya
 
 ```mermaid
 flowchart LR
-    A[Home: login / daftar / tamu] --> H[Habitat astronaut]
+    S[Layar judul: Mulai / Keluar] --> A[Home: login / daftar / tamu]
+    A -->|Keluar| S
+    H -->|Keluar| S
+    A --> H[Habitat astronaut]
     H --> I[Inspeksi fasilitas]
     I --> H
     H --> T[Terminal dan tujuan puzzle]
@@ -43,7 +46,7 @@ Home menampilkan form akun, tombol mulai sebagai tamu, setelan dasar, dan papan 
 
 HUD tidak menutupi jalur atau objek interaksi. Area dekat objek memiliki label teks. Usulan kontrol awal: WASD/panah untuk gerak, E untuk interaksi, Esc menutup panel; saat editor fokus, input gerak tidak aktif. Tidak ada rebind/gamepad yang ditambahkan sebagai fitur wajib.
 
-Tombol **Keluar** selalu tersedia di kanan atas Home dan HUD habitat. Tombol itu serta tombol tutup jendela/shortcut sistem operasi membuka dialog konfirmasi. Pemain dapat memilih **Lanjut bermain** atau **Keluar**; Esc membatalkan dan fokus awal berada pada **Lanjut bermain**. Dialog menjelaskan bahwa skor yang sudah tersimpan tetap aman. Skor yang belum berhasil dikirim belum dijamin tersimpan.
+Tombol **Keluar** selalu tersedia di kanan atas Home dan HUD habitat. Sejak 6 Desember 2026 (keputusan pengguna) tombol itu membuka dialog **Kembali ke layar judul?** dengan pilihan **Lanjut bermain** atau **Ke layar judul**; login dan progres tetap, dan layar judul langsung menampilkan menu tanpa animasi pembuka. Game hanya ditutup dari menu **Keluar** di layar judul. Tombol tutup jendela/Alt+F4 di layar mana pun tetap membuka dialog **Keluar dari game?** lalu menutup game. Esc membatalkan dan fokus awal berada pada pilihan aman. Dialog menjelaskan bahwa skor yang sudah tersimpan tetap aman. Skor yang belum berhasil dikirim belum dijamin tersimpan.
 
 **Implementasi adegan representatif 12 November 2026 (di atas baseline kontrol Codex):**
 - **Kontrol & kontrak collider tetap utuh:** WASD/panah mengikuti sumbu layar ortogonal dengan normalisasi diagonal; `FLOOR = Box(40,40,880,520)`, `PARTITION = Box(480,160,32,200)`, `GARDEN = Box(620,160,180,100)`, `PANEL = Box(240,400,100,40)`, `TERMINAL = Box(720,400,100,52)`, dan astronaut `24×28` di `(160,200)` dipertahankan 1:1 tanpa menggeser collider atau jangkauan `INTERACT_MARGIN = 18f`.
@@ -229,13 +232,23 @@ Panel [?] API kini dapat digulir dan menjelaskan needs_water/water khusus P4. Fo
 - **Kegagalan:** petak belum selesai diberi bingkai koral berdenyut + siku; baris error diberi penanda `!N` di gutter selama source belum diubah.
 - **Bantuan [?]:** tiga tingkat bertahap (konsep, API, kerangka sebagian) lewat tombol "Petunjuk berikutnya (n/3)"; solusi referensi tidak pernah ditampilkan (sesuai §6).
 - **Sukses:** ledakan partikel di Bio-Dome, guncangan ringan, dan bintang efisiensi 1–3 pada ringkasan. Semua efek gerak mati bila Kurangi Animasi aktif.
-- **Judul:** layar judul dengan cakrawala Mars dan tiga baris cerita; Enter/Spasi/klik memulai. Field Log `[J]` menampilkan tiga catatan puzzle aktif.
+- **Judul:** diganti 6 Desember 2026, lihat bagian "Layar judul" di bawah. Field Log `[J]` menampilkan tiga catatan puzzle aktif.
 - **Audio:** klik UI, siram, panen, sukses, gagal; dapat dimatikan di Setelan ("Efek Suara"). Suara tidak mengikuti Kurangi Animasi.
 - Status: usulan desain saya, belum disetujui tim; tidak mengubah mekanik atau fixture.
 
+## Layar judul — 6 Desember 2026
+
+Permintaan pengguna; persetujuan tim belum dicatat. Timing di `TitleSequence`, gambar di `TitleScreen`.
+
+- **Gaya:** sama dengan trailer dan halaman itch.io: logo trailer (`assets/title/logo.png`), palet `MarsReboot-Trailer/itch/art/BRIEF.md`, pixel art berlapis. Gambar layer baru dibuat dengan Antigravity Gemini 4 Neon (High) dari [docs/mars/title-art/PROMPTS.md](docs/mars/title-art/PROMPTS.md). Sampai gambar itu ada, layar memakai cadangan: langit/gunung/bukit cutscene, airlock, astronaut, dan rover habitat.
+- **Pembukaan pertama:** fade dari hitam, kamera turun dari langit ke cakrawala dengan parallax per layer, lampu outpost berkedip lalu menyala, logo terungkap kiri ke kanan dengan kursor lalu berpendar, tiga baris cerita diketik ala terminal, lalu menu **Mulai/Keluar** muncul. Enter/Spasi/Esc/klik melewati ke menu.
+- **Gerak terus-menerus:** bintang berkelip, bintang jatuh tiap 7 dtk, debu melayang, parallax kecil mengikuti mouse, rover bergoyang dengan lampu antena berkedip, glow outpost. Kurangi Animasi mematikan turun kamera, kedip lampu, sapuan logo, bintang jatuh, debu, dan parallax; fade dan ketikan tetap.
+- **Menu:** Atas/Bawah/W/S/Tab memilih, Enter/Spasi/klik memilih, hover mouse ikut memilih. **Mulai** fade ke Home. **Keluar** dan Esc membuka konfirmasi di layar (Batal/Keluar); Keluar fade lalu menutup game.
+- **Kembali dari game:** layar judul langsung ke menu dengan fade singkat, tanpa cerita.
+
 ## Cutscene pembuka — 30 November 2026
 
-- **Alur:** Title → Home → cutscene (otomatis hanya sekali) → Habitat. Tombol **Putar ulang cerita** di Home memutar cutscene lalu kembali ke Home. Posisi ini dan subtitle + blip adalah permintaan pengguna; persetujuan tim belum dicatat. Aturan inspeksi singkat (bukan cutscene panjang) tetap berlaku.
+- **Alur:** Title → Home → cutscene (otomatis sekali per akun; tamu memakai satu penanda per perangkat; akun yang sudah punya skor di server dianggap sudah menonton) → Habitat. Tombol **Putar ulang cerita** di Home memutar cutscene lalu kembali ke Home. Posisi ini dan subtitle + blip adalah permintaan pengguna; persetujuan tim belum dicatat. Aturan inspeksi singkat (bukan cutscene panjang) tetap berlaku.
 - **Isi:** 8 shot, 80 detik, tentang astronaut yang tertinggal saat evakuasi badai. "Sol 31" dan "Pos riset Mars" masih placeholder.
 - **Visual:** sprite 2D diletakkan sebagai decal pada beberapa kedalaman di depan `PerspectiveCamera`, sehingga gerak kamera menghasilkan parallax. Posisi ditulis dalam satuan layar 960×600. Window yang terlalu lebar atau sempit mendapat bar hitam.
 - **Kontrol:** Spasi/Enter/klik menampilkan seluruh teks, lalu lanjut ke shot berikutnya. Esc atau **Lewati** mengakhiri cutscene. Kurangi Animasi menghilangkan guncangan, kilat, dan gerak kamera; fade, gerak sprite (misalnya roket), dan debu yang lebih sedikit dan lambat tetap ada.
@@ -278,3 +291,37 @@ Lompatan diminta pengguna; angka selain gravitasi Mars adalah pilihan implementa
 - **Kontrol:** Spasi hanya saat menjelajah dan tanpa overlay. Menahan tombol tidak mengulang lompatan, dan tidak ada lompatan kedua di udara. Tekanan dalam 0,12 detik sebelum mendarat dipakai satu kali. Di editor, Spasi tetap mengetik.
 - **Gerak:** kecepatan mendatar terbawa di udara dan kemampuan berbelok dibatasi. Ketinggian hanya visual: posisi x/y dan collision tetap di tanah, jadi lompatan tidak menembus bangunan. Emote dibatalkan saat melompat dan tidak bisa dimulai di udara. Membuka panel di udara tetap membuat astronaut mendarat.
 - **Tampilan:** badan terangkat, sedangkan bayangan pixel tetap di tanah. Saat melompat dan mendarat ada suara langkah, debu, dan efek menekuk. Kamera tidak mengikuti ketinggian. Kurangi Animasi mematikan debu dan efek menekuk tanpa mengubah fisika. Tidak ada aset baru.
+
+## Tab puzzle dua baris dan bonus B2–B4 — 6 Desember 2026
+
+- **Tab Misi:** tab puzzle dibuat lewat loop `PuzzleDefinition.values()`. Baris 1 berisi P1–P5, baris 2 berisi bonus B1–B4. Nama aktor tetap `selectPuzzle<kode>`. Sembilan tab muat di lebar minimum jendela Misi `270f`; dibuktikan `puzzleDesktopTest` untuk B1–B4.
+- **Peta Misi:** label bonus dibuat generik dari data puzzle: "SELESAI (n SKENARIO)", "TERSEDIA — peta WxH, n skenario.", dan "TERKUNCI — selesaikan <prasyarat>." Tidak ada lagi field UI khusus B1.
+- **Papan skor Home:** tab juga dua baris, bonus di baris kedua.
+- **Peta B2–B4:** memakai renderer petak 7×5 B1; petak terhalang tidak digambar sehingga lorong (B2), cabang buntu (B3), dan cabang atas-bawah (B4) terlihat langsung. Tidak ada aset baru; aset bonus dari Antigravity masih opsional.
+- **Badge Bio-Dome:** label dunia memakai `code()` ("BIO-DOME B2 (0/3 target)"); sebelumnya puzzle bonus tampil "BIO-DOME P0".
+
+## Ingat akun di Home — 6 Desember 2026
+
+- Nama dan sandi login sukses terakhir terisi otomatis saat Home dibuka, jadi pemain cukup menekan **Masuk**. Sandi tetap tampil sebagai `*`.
+- **Keluar akun** menghapus sandi yang tersimpan; nama tetap terisi. Menutup game atau tombol Keluar ke judul tidak menghapusnya.
+- Batas: sandi disimpan di folder pengguna dalam Base64 (bukan enkripsi). Di komputer bersama, pemain sebaiknya menekan Keluar akun sebelum pergi.
+## Bar "Kapal penyelamat" dan cutscene penutup — 6 Desember 2026
+
+- **Bar HUD:** pill kedua di bawah statistik puzzle kiri atas (`rescueLabel` + `RescueBar`). Teks `KAPAL PENYELAMAT • n/total`; total = semua `PuzzleDefinition` (utama + bonus), jadi P6–P9 otomatis ikut. Isi cyan bergerak halus (~0,6 dtk) saat satu puzzle baru selesai dan label sementara berbunyi `+1  SINYAL KAPAL MENGUAT` berwarna emerald selama 2,5 dtk. Progres yang dipulihkan dari simpanan atau server langsung melompat tanpa animasi; reduced motion juga melompat. Saat penuh: emerald, `KAPAL PENYELAMAT • SIAP MENJEMPUT`.
+- **Pemicu penutup:** setelah semua puzzle selesai dan habitat tenang 2 dtk (tidak ada Run/replay, dialog, atau konfirmasi keluar), sehingga dialog "after" puzzle terakhir tampil lebih dulu. Hanya untuk akun/tamu yang belum menonton penutup (`endingSeen` di Preferences, pola sama dengan `introSeen`).
+- **Cutscene `assets/cutscene/ending.json`** (6 shot, ~79 dtk, dapat dilewati [Esc]): `restored` habitat pulih saat fajar, `signal` terminal "Penjemputan : TIBA", `descent` roket kru yang sama mendarat, `reunion` astronaut dan rover menyambut, `liftoff` roket naik sementara habitat tetap menyala, `credits` kredit lalu "Terima kasih sudah bermain". Setelah selesai pemain kembali ke habitat untuk main ulang.
+- **Home:** tombol `Putar ulang penutup` aktif setelah penutup pernah ditonton; sebelum itu tertulis `Penutup: selesaikan semua puzzle`.
+- **Naskah:** draf Antigravity (`docs/mars/ending/agy/ending_draft.md`), waktu tampil subtitle disesuaikan agar lulus aturan baca `cutsceneTest`. Kredit memakai "Tim mars_reboot.py" karena nama anggota belum ditetapkan.
+
+## Puzzle utama P6–P9 — 6 Desember 2026
+
+- **Tab Misi dan papan skor:** sekarang tiga baris: P1–P5, P6–P9, dan bonus B1–B4.
+- **Ubin baru di renderer:**
+  - Petak tanam yang belum ditanam bertag TANAM; setelah ditanam muncul bibit hijau zamrud.
+  - Target aktivasi berupa cincin katup koral, dengan tag KATUP (P7), PINTU (P8), atau POMPA (P9).
+- **Lencana selesai:** PENANAMAN BIO-DOME SELESAI, KATUP PIPA AKTIF, PINTU LORONG TERBUKA, POMPA UTAMA MENYALA.
+- **Statistik HUD:** menampilkan Tanam atau Aktif sesuai puzzle. Ringkasan multi-skenario menjadi "N aksi • 3 skenario".
+
+## Ukuran font terminal (6 Des 2026)
+
+Teks editor kode, nomor baris, jendela Misi, dan jendela Output memakai satu ukuran yang bisa diatur pemain: 50–160% (langkah 10%, awal 100%). Cara: Ctrl + roda mouse di atas jendela terminal, Ctrl + `+` / `-` / `0` saat editor fokus, atau tombol A- / A+ / Reset di Pengaturan. Pilihan disimpan di pengaturan lokal (`codeFontPercent`). Interpretasi: "scroll" diartikan sebagai Ctrl+roda; roda biasa tetap menggulir.

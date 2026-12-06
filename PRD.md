@@ -99,7 +99,7 @@ Kolom **Tahap**: `1` = puzzle 1–4/demo, `L` = tambahan untuk game lengkap. Gam
 | FR-021 | Batas jumlah aksi, ukuran kode, output, antrean event, dan waktu eksekusi diberlakukan. | Rancangan kerja; angka belum diputuskan | 1 | PROJECT.md §5 |
 | FR-022 | Konten puzzle 1–4 tersedia berurutan dalam satu area habitat kecil. | Dipilih (tahap 1–4 dan area kecil); rincian konten Rancangan kerja | 1 | PROJECT.md §2, §4–5 |
 | FR-023 | Konten puzzle 5–9 dan penutup cerita (pompa aktif) tersedia. | Dipilih (target 9); rincian konten Rancangan kerja | L | PROJECT.md §4–5 |
-| FR-024 | Pada akhir misi besar, kontrol kembali ke astronaut agar pemain melihat pemulihan dan masalah berikutnya, atau penutup setelah misi terakhir. | Rancangan kerja | 1 (misi 1), L (misi 2–3) | PROJECT.md §4 Transisi |
+| FR-024 | Pada akhir misi besar, kontrol kembali ke astronaut agar pemain melihat pemulihan dan masalah berikutnya, atau penutup setelah misi terakhir. Bar HUD "Kapal penyelamat" naik satu langkah tiap puzzle (utama + bonus) selesai; saat penuh, cutscene `ending.json` (habitat pulih → kru menjemput → kredit) diputar sekali per akun/tamu lalu kembali ke habitat, dan dapat diputar ulang dari Home (6 Des 2026, keputusan pengguna). | Rancangan kerja; bar/cutscene diimplementasikan, playtest belum | 1 (misi 1), L (misi 2–3) | PROJECT.md §4 Transisi |
 | FR-025 | Halaman awal menyediakan login/daftar atau mulai sebagai tamu, setelan sederhana, dan papan skor 10 pemain terbaik P1; papan skor juga dapat dibuka dari Peta Misi. | Ditambahkan atas permintaan pengguna 22 November 2026; persetujuan tim belum dicatat | 1 | Implementasi HomeScreen dan HabitatUi |
 
 ## 6. Kebutuhan nonfungsional

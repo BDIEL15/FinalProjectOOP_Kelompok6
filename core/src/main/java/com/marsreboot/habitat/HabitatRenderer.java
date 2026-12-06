@@ -534,12 +534,12 @@ public final class HabitatRenderer implements Disposable {
 
         // Follows the attempt on screen; earlier completion only keeps the pipes and lights on.
         if (puzzle.status() == RunCoordinator.Status.SUCCESS) {
-            drawWorldBadge(puzzle.puzzle().watering() ? "IRIGASI BIO-DOME SELESAI" : "PANEN BIO-DOME SELESAI", HabitatWorld.GARDEN.centerX(), HabitatWorld.GARDEN.top() + 34f,
+            drawWorldBadge(completionBadge(puzzle.puzzle()), HabitatWorld.GARDEN.centerX(), HabitatWorld.GARDEN.top() + 34f,
                 COL_EMERALD, COL_EMERALD, true);
         } else if (world.mode() == HabitatWorld.Mode.EXPLORING) {
             String bioTag = (roverHovered || nearby == HabitatWorld.Facility.ROVER)
                 ? "Klik Rover / [E] Buka Editor"
-                : "BIO-DOME P" + puzzle.puzzle().number() + " (" + puzzle.snapshot().remainingTargets().size() + "/" + puzzle.puzzle().targetCount() + " target)";
+                : "BIO-DOME " + puzzle.puzzle().code() + " (" + puzzle.snapshot().remainingTargets().size() + "/" + puzzle.puzzle().targetCount() + " target)";
             drawWorldBadge(bioTag, HabitatWorld.GARDEN.centerX(), HabitatWorld.GARDEN.top() + 34f,
                 (roverHovered || nearby == HabitatWorld.Facility.ROVER) ? COL_CYAN : COL_AMBER,
                 (roverHovered || nearby == HabitatWorld.Facility.ROVER) ? COL_CYAN : COL_TEXT_MAIN,
@@ -771,7 +771,35 @@ public final class HabitatRenderer implements Disposable {
         batch.end();
     }
 
-    /** Multi-row branching root network rendering (e.g. B1 7x5 inside Bio-Dome GARDEN). */
+    /** A goal still open on this tile: dry soil (irrigation) or an unfinished plant/activation target. */
+    private static boolean pendingTarget(RunCoordinator.View view, RobotSimulation.Position pos) {
+        return view.puzzle().watering()
+            ? view.snapshot().dryCells().contains(pos)
+            : view.snapshot().remainingTargets().contains(pos);
+    }
+
+    private static String pendingTag(com.marsreboot.runtime.PuzzleDefinition puzzle) {
+        if (puzzle.watering()) return "KERING";
+        if (puzzle.planting()) return "TANAM";
+        return switch (puzzle) {
+            case EIGHT -> "PINTU";
+            case NINE -> "POMPA";
+            default -> "KATUP";
+        };
+    }
+
+    private static String completionBadge(com.marsreboot.runtime.PuzzleDefinition puzzle) {
+        if (puzzle.watering()) return "IRIGASI BIO-DOME SELESAI";
+        if (puzzle.planting()) return "PENANAMAN BIO-DOME SELESAI";
+        return switch (puzzle) {
+            case SEVEN -> "KATUP PIPA AKTIF";
+            case EIGHT -> "PINTU LORONG TERBUKA";
+            case NINE -> "POMPA UTAMA MENYALA";
+            default -> "PANEN BIO-DOME SELESAI";
+        };
+    }
+
+    /** Multi-row map rendering (B1-B4 roots, P6 beds, P7-P9 pipes and mazes) inside the Bio-Dome GARDEN. */
     private void drawMultiRowRootPuzzle(
         RunCoordinator.View view,
         boolean roverHovered,
@@ -829,14 +857,40 @@ public final class HabitatRenderer implements Disposable {
                 if (blocked.contains(pos)) continue;
                 HabitatWorld.Box box = HabitatWorld.hydroCellBox(x, y, cols, rows);
                 boolean hasRoverHere = robot.x() == x && robot.y() == y;
-                boolean dry = view.snapshot().dryCells().contains(pos);
+                // "dry" means a goal still open on this tile: dry soil, an empty plant spot or an inactive target.
+                boolean dry = pendingTarget(view, pos);
+                boolean planted = view.puzzle().planting() && view.snapshot().crops().get(pos) == RobotSimulation.Crop.YOUNG;
+                Color pendingRim = view.puzzle().activating() ? COL_CORAL : COL_AMBER;
 
-                Color rim = dry ? COL_AMBER : (hasRoverHere ? COL_CYAN : Color.valueOf("2A6F7F"));
-                Color fill = dry ? Color.valueOf("5A3016") : Color.valueOf("133842");
+                Color rim = dry ? pendingRim : planted ? COL_EMERALD : (hasRoverHere ? COL_CYAN : Color.valueOf("2A6F7F"));
+                Color fill = dry ? Color.valueOf(view.puzzle().activating() ? "3B1A2A" : "5A3016")
+                    : planted ? Color.valueOf("173B22") : Color.valueOf("133842");
                 drawBevelRect(box.x(), box.y(), box.width(), box.height(), 3f, rim);
                 drawBevelRect(box.x() + 2f, box.y() + 2f, box.width() - 4f, box.height() - 4f, 2f, fill);
 
-                if (dry) {
+                if (dry && view.puzzle().activating()) {
+                    // Valve, door or pump: a ring with a centre bolt.
+                    float cx = box.centerX(), cy = box.centerY();
+                    shapes.setColor(COL_CORAL);
+                    shapes.rect(cx - 6f, cy - 6f, 12f, 12f);
+                    shapes.setColor(Color.valueOf("3B1A2A"));
+                    shapes.rect(cx - 4f, cy - 4f, 8f, 8f);
+                    shapes.setColor(COL_CORAL);
+                    shapes.rect(cx - 1.5f, cy - 1.5f, 3f, 3f);
+                } else if (dry && view.puzzle().planting()) {
+                    // Empty furrow waiting for a seed.
+                    shapes.setColor(Color.valueOf("2A1608"));
+                    shapes.rect(box.x() + 5f, box.centerY() - 1f, box.width() - 10f, 3f);
+                    shapes.setColor(COL_AMBER);
+                    shapes.rect(box.centerX() - 1.5f, box.centerY() - 1f, 3f, 3f);
+                } else if (planted) {
+                    // Seedling: stem and two leaves.
+                    float cx = box.centerX(), by = box.y() + 5f;
+                    shapes.setColor(COL_EMERALD);
+                    shapes.rect(cx - 1f, by, 2f, 9f);
+                    shapes.rect(cx - 5f, by + 6f, 4f, 3f);
+                    shapes.rect(cx + 1f, by + 8f, 4f, 3f);
+                } else if (dry) {
                     shapes.setColor(Color.valueOf("231208"));
                     shapes.rect(box.x() + 6f, box.y() + 8f, 10f, 2f);
                     shapes.rect(box.x() + 14f, box.y() + 10f, 2f, 6f);
@@ -908,7 +962,7 @@ public final class HabitatRenderer implements Disposable {
             for (int x = 0; x < cols; x++) {
                 RobotSimulation.Position pos = new RobotSimulation.Position(x, y);
                 if (blocked.contains(pos)) continue;
-                boolean dry = view.snapshot().dryCells().contains(pos);
+                boolean dry = pendingTarget(view, pos);
                 int neighbors = 0;
                 if (x > 0 && !blocked.contains(new RobotSimulation.Position(x - 1, y))) neighbors++;
                 if (x + 1 < cols && !blocked.contains(new RobotSimulation.Position(x + 1, y))) neighbors++;
@@ -916,9 +970,9 @@ public final class HabitatRenderer implements Disposable {
                 if (y + 1 < rows && !blocked.contains(new RobotSimulation.Position(x, y + 1))) neighbors++;
                 if (neighbors != 1 && !dry) continue;
                 HabitatWorld.Box box = HabitatWorld.hydroCellBox(x, y, cols, rows);
-                String tag = dry ? "KERING" : "(" + x + "," + y + ")";
+                String tag = dry ? pendingTag(view.puzzle()) : "(" + x + "," + y + ")";
                 layout.setText(font, tag);
-                font.setColor(dry ? COL_AMBER : COL_TEXT_MAIN);
+                font.setColor(dry ? (view.puzzle().activating() ? COL_CORAL : COL_AMBER) : COL_TEXT_MAIN);
                 float tx = Math.max(gx + 6f, Math.min(gx + gw - layout.width - 6f, box.centerX() - layout.width * 0.5f));
                 float ty = y == rows - 1 ? box.y() - 2f : box.top() + layout.height + 2f;
                 if (ty > gy + gh - 5f) ty = box.y() - 2f;

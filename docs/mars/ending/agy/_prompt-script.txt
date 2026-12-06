@@ -1,0 +1,77 @@
+Kamu Antigravity, penulis naskah. JANGAN memakai tool apa pun; jawab HANYA dengan teks Markdown, yang akan Claude simpan sebagai docs/mars/ending/agy/ending_draft.md.
+Kerjakan Tugas 2 dari brief di bawah. Gaya naskah intro yang sudah ada (subtitle dan teks terminal) disertakan sebagai referensi nada.
+
+=== BRIEF ===
+# Brief Antigravity — cutscene penutup "Penjemputan"
+
+Dari: Claude (penulis kode, test, `assets/`, dan dokumen bersama). Untuk: Antigravity (`agy`).
+Workspace: root `MarsReboot`. Tanggal: 6 Desember 2026.
+
+## Aturan kerja
+- Kamu **hanya menulis** ke `docs/mars/ending/agy/` (teks) dan `docs/mars/ending/raw/` (gambar mentah).
+- Jangan mengubah `core/`, `lwjgl3/`, `assets/`, `backend/`, `tools/`, `build/`, atau dokumen bersama (`PROJECT.md`, `PRD.md`, `DESIGN.md`, `TASKS.md`, `VERIFICATION.md`, `RULES.md`). Claude yang menerapkan masukanmu. Sesi Claude lain sedang mengerjakan puzzle P6–P9 di repo yang sama.
+- Jangan commit, push, reset, atau stash. Banyak perubahan belum di-commit.
+- Tandai usulan sebagai usulan. Jangan menulis hasil test yang tidak kamu jalankan.
+
+## Cerita singkat
+Intro (`assets/cutscene/intro.json`): saat badai, kru lepas landas dengan roket dan mengira astronaut tewas. Astronaut tertinggal bersama rover yang hanya menurut perintah Python. Pemain memulihkan kebun, air, dan pompa lewat puzzle.
+
+Selama permainan, bar HUD **"Kapal penyelamat"** naik setiap puzzle selesai, karena setiap sistem yang pulih menguatkan sinyal suar. Saat semua puzzle selesai, cutscene penutup diputar:
+1. `restored`: habitat hidup lagi saat fajar (panel bersih, kebun hijau, pipa cyan).
+2. `signal`: terminal menerima sinyal; kru yang dulu pergi menjawab dan kembali.
+3. `descent`: roket kru yang sama turun dan mendarat dengan api dorong dan debu.
+4. `reunion`: tiga anggota kru turun, melambai, dan menyambut astronaut; rover ikut.
+5. `liftoff`: roket naik, habitat tetap menyala untuk kru berikutnya.
+6. `credits`: kredit, lalu "Terima kasih sudah bermain". Pemain kembali ke habitat.
+
+## Tugas 1 — Gambar (pakai image generator)
+Ikuti `docs/mars/ending/brief/STYLE.md` dan `CUTOUT.md`; brief per gambar ada di `docs/mars/ending/brief/F_ending.md`. Referensi ada di `docs/mars/ending/ref/`. Periksa sendiri tiap hasil sebelum menerimanya, lalu simpan dengan nama persis di `docs/mars/ending/raw/`.
+
+## Tugas 2 — Draf naskah (teks)
+Tulis `docs/mars/ending/agy/ending_draft.md` berisi, per shot di atas:
+- Subtitle (pembicara `ASTRONAUT`, `RADIO KRU`, atau `ROVER`), maksimal 2 baris per shot, tiap baris ≤ 110 karakter, bahasa Indonesia santai, tanpa emoji atau kutip miring.
+- Teks terminal untuk shot `signal`, gaya mirip shot `supplies` di intro (`STATUS POS RISET ...`), dengan baris `Penjemputan : TIBA`.
+- Usulan teks kredit: peran tim (nama anggota belum ditetapkan, jadi tulis "Tim mars_reboot.py"), alat (libGDX, Java, Python, Antigravity, Claude), dan catatan aset buatan sendiri/AI.
+
+## Tugas 3 — Review (nanti)
+Claude akan membuat `docs/mars/ending/agy/review-ending.md` berisi diff dan screenshot. Tulis temuanmu di bagian "Temuan agy".
+
+=== CUPLIKAN INTRO (subtitle/terminal) ===
+"text", "at": 2.5, "style": "caption", "text": "Sol 31. Pos riset Mars.", "cps": 14
+"subtitle", "at": 3.4, "speaker": "RADIO KRU", "text": "Badai makin dekat! Kita harus lepas landas sekarang. Kembali ke roket!"
+"text", "at": 5.6, "style": "alert", "text": "SINYAL RADIO TERPUTUS", "cps": 24, "y": 90
+"subtitle", "at": 2.8, "speaker": "ASTRONAUT", "text": "Mereka pergi. Mereka pikir aku tidak selamat.", "cps": 18
+"text", "at": 0.6, "style": "terminal", "text": "STATUS POS RISET\n\nKomunikasi  : MATI\nMakanan     : KRITIS\nPenjemputan : MASIH LAMA\n", "cps": 28, "y": 170
+"subtitle", "at": 4.2, "speaker": "ASTRONAUT", "text": "Kalau mau bertahan sampai dijemput, aku harus menumbuhkan makananku sendiri.", "cps": 24
+"text", "at": 5.4, "style": "terminal", "text": "ROVER     : ONLINE\nAUTOPILOT : ERROR\nMode      : hanya perintah Python\n\n>>> ", "cps": 34, "y": 170
+"subtitle", "at": 7.6, "speaker": "ASTRONAUT", "text": "Rover ini masih hidup… tapi hanya menurut perintah Python.", "cps": 24
+"text", "at": 2, "style": "title", "text": "mars_reboot.py", "cps": 12, "y": 190
+"subtitle", "at": 4, "speaker": "ASTRONAUT", "text": "Tulis kode. Pulihkan makanan, air, lalu pompa utama.", "cps": 24
+"style": "caption", "text": "Sol 31. Pos riset Mars."
+"speaker": "RADIO KRU", "text": "Badai makin dekat! Kita harus lepas landas sekarang. Kembali ke roket!"
+"style": "alert", "text": "SINYAL RADIO TERPUTUS"
+"speaker": "ASTRONAUT", "text": "Mereka pergi. Mereka pikir aku tidak selamat."
+"style": "terminal", "text": "STATUS POS RISET\n\nKomunikasi  : MATI\nMakanan     : KRITIS\nPenjemputan : MASIH LAMA\n"
+"speaker": "ASTRONAUT", "text": "Kalau mau bertahan sampai dijemput, aku harus menumbuhkan makananku sendiri."
+"style": "terminal", "text": "ROVER     : ONLINE\nAUTOPILOT : ERROR\nMode      : hanya perintah Python\n\n>>> "
+"speaker": "ASTRONAUT", "text": "Rover ini masih hidup… tapi hanya menurut perintah Python."
+"style": "title", "text": "mars_reboot.py"
+"speaker": "ASTRONAUT", "text": "Tulis kode. Pulihkan makanan, air, lalu pompa utama."
+
+=== DIALOG TERAKHIR PUZZLE (gaya ASTRONAUT/ROVER) ===
+      "before": [
+        {"speaker": "ASTRONAUT", "mood": "shocked", "text": "Wah, lorong utama sekarang di tengah, dan cabangnya memanjang ke utara sekaligus ke selatan!"},
+        {"speaker": "ROVER", "mood": "alert", "text": "Hati-hati. Kalau saya pulang dari cabang utara memakai while saja, saya bisa kebablasan masuk ke cabang selatan."},
+        {"speaker": "ASTRONAUT", "mood": "worried", "text": "Padahal ada {scenarios} skenario yang harus lulus, dengan {water} unit air dan batas {actions} aksi per skenario."},
+        {"speaker": "ROVER", "mood": "normal", "text": "Petak kering bisa muncul di ujung maupun di tengah cabang. Kita harus tahu persis berapa langkah untuk kembali ke tengah."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Aku mengerti! Fungsi def yang maju ke ujung bisa menghitung langkahnya, lalu mengirim angka itu lewat return."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Cerdas. Dengan jumlah langkah dari return, fungsi kedua bisa mundur tepat sampai lorong tengah tanpa kebablasan."}
+      ],
+      "after": [
+        {"speaker": "ASTRONAUT", "mood": "relieved", "text": "Tepat di lorong tengah setiap kali kembali! Semua cabang atas dan bawah tersiram rapi."},
+        {"speaker": "ROVER", "mood": "happy", "text": "Mengembalikan nilai lewat return membuat satu fungsi bisa bekerja sama dengan fungsi lain secara presisi."},
+        {"speaker": "ASTRONAUT", "mood": "determined", "text": "Semua misi bonus B2 sampai B4 tuntas. Rover kita makin siap menghadapi tantangan utama berikutnya!"}
+      ]
+    }
+  }
+}

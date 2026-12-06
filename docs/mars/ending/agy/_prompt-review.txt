@@ -1,0 +1,247 @@
+Kamu Antigravity, reviewer. JANGAN memakai tool apa pun; jawab HANYA dengan teks Markdown (akan disimpan sebagai bagian "Temuan agy").
+Tinjau kode di bawah: bug nyata, kondisi balapan, kasus tepi (mis. progres dipulihkan dari server, pemain menutup game saat penutup, jumlah puzzle berubah), teks yang membingungkan, dan celah UX. Satu temuan per butir: lokasi, masalah, usulan perbaikan. Urutkan dari paling serius. Jangan memuji; jangan menulis temuan yang tidak kamu yakini. Jika tidak ada masalah serius di suatu bagian, katakan singkat.
+Konteks: bar menghitung semua PuzzleDefinition (utama+bonus); EndingTrigger menunggu habitat tenang 2 detik; penutup diputar sekali per akun/tamu (flag endingSeen) dan bisa diputar ulang dari Home.
+
+# Review kode: bar penjemputan dan cutscene penutup
+
+Perubahan oleh Claude, 6 Desember 2026. Screenshot nyata: lwjgl3/build/reports/ending/{960x600,1280x720}/ (ending-1a..6b, habitat-bar-partial, habitat-bar-full).
+
+## core/src/main/java/com/marsreboot/habitat/RescueProgress.java
+```java
+package com.marsreboot.habitat;
+
+import com.marsreboot.runtime.PuzzleDefinition;
+import java.util.Set;
+
+/**
+ * How close the rescue ship is: every finished puzzle strengthens the outpost's beacon. Counts every
+ * puzzle in the game (main and bonus), so it grows on its own when puzzles are added.
+ */
+public record RescueProgress(int done, int total) {
+    public static RescueProgress of(Set<PuzzleDefinition> completed) {
+        return new RescueProgress(completed.size(), PuzzleDefinition.values().length);
+    }
+
+    public float fraction() {
+        return total <= 0 ? 1f : Math.min(1f, done / (float) total);
+    }
+
+    public boolean isComplete() {
+        return done >= total;
+    }
+
+    public String label() {
+        return isComplete() ? "KAPAL PENYELAMAT • SIAP MENJEMPUT" : "KAPAL PENYELAMAT • " + done + "/" + total;
+    }
+}
+```
+
+## core/src/main/java/com/marsreboot/habitat/EndingTrigger.java
+```java
+package com.marsreboot.habitat;
+
+/**
+ * Decides when the ending cutscene starts: once every puzzle is done and the habitat has been quiet
+ * (no Run, replay or dialogue) for {@link #QUIET_SECONDS}. The quiet wait lets the last puzzle's
+ * closing dialogue, which starts 1.5 s after success, play first. Fires at most once.
+ */
+final class EndingTrigger {
+    static final float QUIET_SECONDS = 2f;
+
+    private float quiet;
+    private boolean fired;
+
+    /** Returns true on the one frame the ending should start. */
+    boolean update(float delta, boolean allComplete, boolean busy) {
+        if (fired) return false;
+        if (!allComplete || busy) {
+            quiet = 0f;
+            return false;
+        }
+        quiet += delta;
+        if (quiet < QUIET_SECONDS) return false;
+        fired = true;
+        return true;
+    }
+}
+```
+
+## core/src/main/java/com/marsreboot/habitat/RescueBar.java
+```java
+package com.marsreboot.habitat;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.scenes.scene2d.ui.Widget;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
+
+/** Thin HUD bar for {@link RescueProgress}; the fill slides up when a puzzle is finished. */
+final class RescueBar extends Widget {
+    /** Ease-out speed of the fill; a step is visibly done in about 0.6 s. */
+    private static final float EASE_PER_SECOND = 5f;
+
+    private final Drawable track;
+    private final Drawable fill;
+    private final Drawable fullFill;
+    private float shown;
+    private float target;
+
+    RescueBar(Drawable track, Drawable fill, Drawable fullFill) {
+        this.track = track;
+        this.fill = fill;
+        this.fullFill = fullFill;
+        setName("rescueBar");
+    }
+
+    /** {@code animate} slides the fill; otherwise it jumps (first load, restored progress, reduced motion). */
+    void setProgress(float fraction, boolean animate) {
+        target = Math.max(0f, Math.min(1f, fraction));
+        if (!animate) shown = target;
+    }
+
+    float shownFraction() {
+        return shown;
+    }
+
+    @Override
+    public void act(float delta) {
+        super.act(delta);
+        if (shown > target || target - shown < 0.002f) shown = target;
+        else shown += (target - shown) * Math.min(1f, delta * EASE_PER_SECOND);
+    }
+
+    @Override
+    public void draw(Batch batch, float parentAlpha) {
+        Color c = getColor();
+        batch.setColor(c.r, c.g, c.b, c.a * parentAlpha);
+        float w = getWidth();
+        float h = getHeight();
+        track.draw(batch, getX(), getY(), w, h);
+        if (shown > 0f) {
+            Drawable bar = target >= 1f && shown >= 1f ? fullFill : fill;
+            bar.draw(batch, getX(), getY(), Math.max(h + 2f, w * shown), h);
+        }
+        batch.setColor(Color.WHITE);
+    }
+
+    @Override
+    public float getPrefWidth() {
+        return 180f;
+    }
+
+    @Override
+    public float getPrefHeight() {
+        return 7f;
+    }
+}
+```
+
+## HabitatUi.syncRescue (cuplikan)
+```java
+    /** Rescue bar: slides up by one step per newly finished puzzle; restored progress jumps. */
+    private void syncRescue() {
+        RescueProgress rescue = RescueProgress.of(coordinator.completedPuzzles());
+        if (rescue.done() != rescueDone) {
+            boolean step = rescueDone >= 0 && rescue.done() == rescueDone + 1;
+            rescueDone = rescue.done();
+            rescueBar.setProgress(rescue.fraction(), step && !reducedMotion);
+            rescueFlash = step && !rescue.isComplete() ? RESCUE_FLASH_SECONDS : 0f;
+        }
+        if (rescueFlash > 0f) rescueFlash = Math.max(0f, rescueFlash - Gdx.graphics.getDeltaTime());
+        rescueLabel.setText(rescueFlash > 0f ? "+1  SINYAL KAPAL MENGUAT • " + rescue.done() + "/" + rescue.total() : rescue.label());
+        rescueLabel.setColor(rescueFlash > 0f || rescue.isComplete() ? COL_EMERALD : COL_CYAN);
+    }
+
+    /** The rescue bar's text, for checks. */
+    String rescueText() {
+        return rescueLabel.getText().toString();
+    }
+
+    private void syncPuzzle() {
+```
+
+## HabitatScreen.updateEnding (cuplikan)
+```java
+    private void updateEnding(float delta) {
+        if (endingAction == null) return;
+        boolean allDone = RescueProgress.of(coordinator.completedPuzzles()).isComplete();
+        boolean busy = dialogue.isActive() || !coordinator.view().canRun() || ui.isExitConfirmationOpen();
+        if (!endingTrigger.update(delta, allDone, busy)) return;
+        Runnable action = endingAction;
+        endingAction = null;
+        // The action replaces this screen, so run it after the current frame.
+        Gdx.app.postRunnable(action);
+    }
+```
+
+## MarsRebootGame (cuplikan)
+```java
+    private void playIntro(Runnable next) {
+        playCutscene(INTRO_SCRIPT, introRecord(), next);
+    }
+
+    /** Whether the current player (account or guest) has watched the ending; Home offers a replay. */
+    boolean hasSeenEnding() {
+        return endingRecord().seen(scoreBackend.getUsername());
+    }
+
+    /** Replays the ending from Home, then returns there. */
+    void replayEnding() {
+        playCutscene(ENDING_SCRIPT, endingRecord(), this::showHome);
+    }
+
+    private void playCutscene(String script, IntroRecord record, Runnable next) {
+        Screen cutscene;
+        try {
+            String viewer = scoreBackend.getUsername();
+            cutscene = new CutsceneScreen(script, () -> {
+                record.markSeen(viewer);
+                next.run();
+            });
+        } catch (RuntimeException e) {
+            // The story is optional: a broken or missing asset must not block the game.
+            Gdx.app.error("Cutscene", script + " could not be loaded", e);
+            next.run();
+            return;
+        }
+        switchTo(cutscene);
+    }
+
+    private void enterHabitat() {
+        HabitatScreen habitat = HabitatScreen.forGame(scoreBackend, preferencesName + "-progress");
+        habitat.setReturnToTitleAction(() -> showTitle(true));
+        // After the ending (and credits) the player is back in the habitat to keep playing.
+        if (!hasSeenEnding()) habitat.setEndingAction(() -> playCutscene(ENDING_SCRIPT, endingRecord(), this::enterHabitat));
+        switchTo(habitat);
+    }
+
+    private void switchTo(Screen next) {
+```
+
+## ending.json: shot reunion
+```json
+    {"id": "reunion", "duration": 13, "cues": [
+      {"type": "sound", "at": 0.2, "sound": "wind"},
+      {"type": "camera", "fromX": -60, "toX": 30, "fromZ": 0, "toZ": 50},
+      {"type": "sprite", "sprite": "sky", "y": 20, "width": 1400, "height": 781, "depth": 6, "tint": "FFE2CC"},
+      {"type": "sprite", "sprite": "mountains", "y": -214, "width": 1460, "height": 468, "depth": 4, "tint": "D8B8B0"},
+      {"type": "sprite", "sprite": "dunes", "y": -232, "width": 1500, "height": 458, "depth": 2},
+      {"type": "sprite", "sprite": "pad", "x": 200, "y": -70, "width": 294, "height": 68, "depth": 1.6},
+      {"type": "sprite", "sprite": "ramp", "x": 37, "y": -2, "width": 231, "height": 119, "depth": 1.58},
+      {"type": "sprite", "sprite": "rocket", "x": 200, "y": 65, "width": 96, "height": 240, "depth": 1.6},
+      {"type": "sprite", "sprite": "dunes", "y": -344, "width": 1700, "height": 518, "depth": 1.05, "flipX": true},
+      {"type": "sprite", "sprite": "astronaut", "for": 4, "x": -330, "toX": -170, "y": -30, "width": 120, "height": 140, "frames": [12, 13, 14, 15], "fps": 6, "ease": "linear"},
+      {"type": "sprite", "sprite": "emotes", "at": 4, "x": -170, "y": -30, "width": 160, "height": 140, "frames": [0, 1, 2, 3], "fps": 5},
+      {"type": "sprite", "sprite": "rover", "for": 4.4, "x": -480, "toX": -300, "y": -37, "width": 144, "height": 128, "bob": 1.5, "ease": "linear"},
+      {"type": "sprite", "sprite": "rover", "at": 4.4, "x": -300, "y": -37, "width": 144, "height": 128, "bob": 1.5},
+      {"type": "sprite", "sprite": "crew", "at": 1.2, "for": 4.3, "x": 120, "toX": 0, "y": -38, "width": 219, "height": 125, "frames": [0], "alpha": 0, "toAlpha": 1, "bob": 1.2, "ease": "linear"},
+      {"type": "sprite", "sprite": "crew", "at": 5.5, "x": 0, "y": -38, "width": 219, "height": 125, "frames": [1, 2, 3, 2], "fps": 3},
+      {"type": "sprite", "sprite": "rocks", "y": -270, "width": 1900, "height": 919, "depth": 0.75},
+      {"type": "portrait", "at": 4.2, "for": 4.5, "sprite": "portraits", "expression": 1},
+      {"type": "subtitle", "at": 4.2, "for": 4.5, "speaker": "RADIO KRU", "text": "Maaf kami sempat mengira kamu tidak selamat! Serius, kamu pulihkan seluruh pos ini sendirian?", "cps": 30},
+      {"type": "portrait", "at": 8.7, "sprite": "portraits", "expression": 7},
+      {"type": "subtitle", "at": 8.7, "speaker": "ASTRONAUT", "text": "Tidak sendirian. Aku dibantu rover ini dan banyak sekali baris kode Python.", "cps": 26},
+      {"type": "fade", "for": 0.8, "from": 1, "to": 0},
+      {"type": "fade", "at": 12.3, "from": 0, "to": 1}
+    ]},
+```

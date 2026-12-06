@@ -105,6 +105,43 @@ tasks.register('cutsceneTest', JavaExec) {
 }
 check.dependsOn cutsceneTest
 
+// Title screen timing: intro order, typed story, skip, return-to-title and reduced motion; no OpenGL.
+tasks.register('titleTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.TitleSequenceTest'
+}
+check.dependsOn titleTest
+
+// Who sees the intro cutscene: per account, guests share one flag; no OpenGL.
+tasks.register('introRecordTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.IntroRecordTest'
+}
+check.dependsOn introRecordTest
+
+// Remembered login (name + password) on this computer; no OpenGL or server.
+tasks.register('savedLoginTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.SavedLoginTest'
+}
+check.dependsOn savedLoginTest
+
+// docs/mars/KUNCI_JAWABAN.md shows every reference solution exactly as the code has it.
+tasks.register('answerKeyTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.runtime.AnswerKeyTest'
+  args rootProject.file('docs/mars/KUNCI_JAWABAN.md').absolutePath
+}
+check.dependsOn answerKeyTest
+
 // Puzzle dialogue content, playback and triggers; no OpenGL or Python required.
 tasks.register('dialogueTest', JavaExec) {
   group = 'verification'
@@ -123,3 +160,21 @@ tasks.register('progressTest', JavaExec) {
   mainClass = 'com.marsreboot.habitat.LocalProgressStoreTest'
 }
 check.dependsOn progressTest
+
+// Rescue bar progress and ending trigger; no OpenGL.
+tasks.register('rescueProgressTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.habitat.RescueProgressTest'
+}
+check.dependsOn rescueProgressTest
+
+// Terminal font size steps, limits and shortcut keys; no OpenGL.
+tasks.register('codeFontTest', JavaExec) {
+  group = 'verification'
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'com.marsreboot.habitat.CodeFontTest'
+}
+check.dependsOn codeFontTest

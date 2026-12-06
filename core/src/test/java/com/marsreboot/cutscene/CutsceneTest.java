@@ -134,14 +134,26 @@ public final class CutsceneTest {
     }
 
     private static void shippedScript(Path assets) throws Exception {
-        Path script = assets.resolve("cutscene/intro.json");
-        check(Files.exists(script), "intro.json exists at " + script.toAbsolutePath());
-        CutsceneScript intro = CutsceneLoader.parse(Files.readString(script), p -> Files.exists(assets.resolve(p)));
-        check(intro.shots().size() == 8, "intro has eight shots");
-        float total = 0f;
-        for (CutsceneScript.Shot shot : intro.shots()) total += shot.duration();
-        check(total >= 70f && total <= 90f, "intro lasts about 80 seconds, was " + total);
+        CutsceneScript intro = shipped(assets, "intro.json", 8, 70f, 90f);
+        readable(assets, intro);
+        // Ending: habitat restored, signal, descent, reunion, liftoff, credits.
+        CutsceneScript ending = shipped(assets, "ending.json", 6, 65f, 85f);
+        readable(assets, ending);
+        check(ending.shots().get(ending.shots().size() - 1).id().equals("credits"), "the ending closes with the credits");
+    }
 
+    private static CutsceneScript shipped(Path assets, String name, int shots, float minSeconds, float maxSeconds) throws Exception {
+        Path script = assets.resolve("cutscene/" + name);
+        check(Files.exists(script), name + " exists at " + script.toAbsolutePath());
+        CutsceneScript parsed = CutsceneLoader.parse(Files.readString(script), p -> Files.exists(assets.resolve(p)));
+        check(parsed.shots().size() == shots, name + " has " + shots + " shots");
+        float total = 0f;
+        for (CutsceneScript.Shot shot : parsed.shots()) total += shot.duration();
+        check(total >= minSeconds && total <= maxSeconds, name + " lasts " + minSeconds + "-" + maxSeconds + " s, was " + total);
+        return parsed;
+    }
+
+    private static void readable(Path assets, CutsceneScript intro) throws Exception {
         Set<Integer> sans = glyphs(assets.resolve("ui/ui_sans_bold.fnt"));
         Set<Integer> mono = glyphs(assets.resolve("ui/ui_mono.fnt"));
         for (CutsceneScript.Shot shot : intro.shots()) {

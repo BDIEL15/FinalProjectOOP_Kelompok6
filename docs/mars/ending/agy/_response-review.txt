@@ -1,0 +1,61 @@
+- **Loop tak berujung saat aset penutup gagal dimuat**
+  - **Lokasi:** `MarsRebootGame.playCutscene` & `MarsRebootGame.enterHabitat`
+  - **Masalah:** Jika `new CutsceneScreen(ENDING_SCRIPT, ...)` melempar `RuntimeException` (aset hilang/rusak), blok `catch` tidak memanggil `record.markSeen(viewer)` lalu langsung menjalankan `next.run()`, yaitu `this::enterHabitat`. `enterHabitat()` membuat `HabitatScreen` baru, melihat `hasSeenEnding()` masih `false`, dan memasang ulang `endingAction`. Dua detik kemudian `updateEnding` memicu penutup lagi, gagal lagi, dan terus menghancurkan/membangun ulang habitat setiap 2 detik—berlawanan dengan komentar bahwa kegagalan cutscene tidak boleh memblokir game.
+  - **Usulan perbaikan:** Pisahkan penanganan gagal pada `playCutscene` (mis. terima callback `onFailure` atau kembalikan `boolean`). Saat gagal dipicu dari `HabitatScreen`, jangan panggil `enterHabitat()` karena layar belum berpindah (`switchTo` belum dipanggil) dan `endingAction` sudah di-`null`-kan untuk sesi itu; biarkan pemain tetap berada di `HabitatScreen` saat ini.
+
+- **Flag `endingSeen` boolean menjadi basi ketika jumlah puzzle bertambah**
+  - **Lokasi:** `MarsRebootGame.hasSeenEnding`, `MarsRebootGame.enterHabitat`, `RescueProgress.of`
+  - **Masalah:** `RescueProgress` sengaja menghitung semua `PuzzleDefinition.values().length` agar otomatis membesar saat puzzle baru ditambahkan (mis. P5–P9), tetapi status penutup hanya disimpan sebagai boolean per pengguna (`endingSeen`). Pemain yang menyelesaikan 4/4 sekarang akan memiliki `endingSeen = true` permanen: setelah pembaruan menambah puzzle, Home tetap menampilkan tombol putar ulang penutup meski progres baru 4/9, dan ketika pemain akhirnya mencapai 9/9, cutscene penutup tidak akan pernah terpicu lagi.
+  - **Usulan perbaikan:** Simpan jumlah total puzzle (atau versi set puzzle) saat penutup terakhir ditonton (mis. `endingSeenTotal`), lalu anggap penutup belum ditonton—dan sembunyikan/sesuaikan tombol putar ulang—jika `PuzzleDefinition.values().length > endingSeenTotal` (atau tetapkan secara eksplisit jika penutup hanya terikat ke milestone tertentu).
+
+- **Menutup game di tengah cutscene penutup memaksa pemutaran ulang otomatis pada sesi berikutnya**
+  - **Lokasi:** `MarsRebootGame.playCutscene`
+  - **Masalah:** `record.markSeen(viewer)` hanya dijalankan pada callback selesai `CutsceneScreen`. Jika pemain menutup game (Alt+F4/tombol tutup) di tengah cutscene atau saat kredit, `endingSeen` tidak pernah tersimpan. Pada pembukaan berikutnya, Home tidak menawarkan tombol putar ulang dan masuk ke Habitat langsung memaksa pemutaran penutup dari awal setelah 2 detik.
+  - **Usulan perbaikan:** Khusus untuk penutup (yang memang punya tombol putar ulang di Home), panggil `endingRecord().markSeen(viewer)` segera setelah `new CutsceneScreen(...)` berhasil dibuat sebelum `switchTo(cutscene)`, bukan menunggu callback selesai.
+
+- **Progres 100% yang dipulihkan dari server/perangkat lain langsung memicu penutup 2 detik setelah masuk Habitat**
+  - **Lokasi:** `HabitatScreen.updateEnding`, `EndingTrigger.update`, `MarsRebootGame.enterHabitat`
+  - **Masalah:** `endingSeen` disimpan lokal di `Preferences`, sedangkan progres puzzle dapat dipulihkan dari server atau sesi akun lain. Jika pemain masuk dengan akun yang sudah menyelesaikan semua puzzle di perangkat baru (`hasSeenEnding() == false`), `EndingTrigger` hanya memeriksa kondisi `allComplete` saat ini—bukan transisi dari belum selesai menjadi selesai—sehingga 2 detik setelah masuk Habitat pemain tiba-tiba ditarik ke cutscene penutup tanpa menyelesaikan puzzle apa pun.
+  - **Usulan perbaikan:** Bedakan status "sudah lengkap saat awal dimuat/dipulihkan" dari "baru saja menyelesaikan puzzle di sesi ini" (mis. hanya aktifkan auto-trigger jika `allComplete` sebelumnya pernah `false`, atau sinkronkan `endingSeen` dengan backend / tawarkan tombol masuk penutup alih-alih auto-pindah saat progres pulih sudah 100%).
+
+- **Kondisi balapan `Gdx.app.postRunnable(action)` saat layar berganti pada frame yang sama**
+  - **Lokasi:** `HabitatScreen.updateEnding`, `MarsRebootGame.enterHabitat`
+  - **Masalah:** Ketika `endingTrigger` aktif, `action` ditunda ke akhir frame lewat `Gdx.app.postRunnable(action)`. Jika pada frame yang sama pemain menekan kembali ke Title/Home (atau `HabitatScreen` diganti/di-`dispose` sebelum runnable dieksekusi), `action` tetap berjalan dan menimpa layar Title/Home dengan `CutsceneScreen`, lalu mengembalikan pemain ke `HabitatScreen`.
+  - **Usulan perbaikan:** Di dalam lambda `endingAction` pada `MarsRebootGame`, pastikan layar aktif masih `habitat` (`if (getScreen() == habitat)`) sebelum memanggil `playCutscene`.
+
+- **`delta` tanpa batas atas dan margin `2f` vs `1.5f` dapat memotong dialog penutup puzzle terakhir**
+  - **Lokasi:** `EndingTrigger.update`, `HabitatScreen.updateEnding`
+  - **Masalah:** `EndingTrigger` menambahkan `delta` mentah ke `quiet` tanpa clamping dan mengandalkan konstanta `QUIET_SECONDS = 2f` yang hanya 0,5 detik lebih lama dari jeda dialog penutup puzzle terakhir (1,5 detik). Lonjakan frame tunggal (mis. drag jendela Windows, alt-tab, atau jeda GC ≥ 2 detik, atau ≥ 0,5 detik selama jendela 1,5 detik) akan langsung memicu penutup sebelum dialog penutup puzzle terakhir sempat dimulai.
+  - **Usulan perbaikan:** Batasi `delta` di `EndingTrigger.update` (mis. `Math.min(delta, 0.1f)`) dan masukkan status dialog yang masih terjadwal/tertunda ke kondisi `busy` (mis. `dialogue.isActive() || dialogue.hasPending()`), tidak hanya mengandalkan selisih waktu 2 detik vs 1,5 detik.
+
+- **`busy` tidak melindungi aktivitas mengedit kode, berisiko menghilangkan suntingan belum tersimpan**
+  - **Lokasi:** `HabitatScreen.updateEnding`, `MarsRebootGame.enterHabitat`
+  - **Masalah:** `busy` hanya memeriksa `dialogue.isActive() || !coordinator.view().canRun() || ui.isExitConfirmationOpen()`. Jika pemain selesai menutup dialog puzzle terakhir lalu langsung mengetik di editor Python (mis. mengoptimalkan skor) atau meninjau output/puzzle lain, 2 detik kemudian layar langsung diganti ke `CutsceneScreen` dan kembali lewat `HabitatScreen` baru (`this::enterHabitat`), sehingga kode yang sedang diketik hilang tanpa peringatan.
+  - **Usulan perbaikan:** Reset timer `quiet` setiap ada input/aktivitas editor (atau masukkan fokus editor/panel terbuka ke `busy`), atau simpan buffer editor sebelum pindah layar; alternatif UX yang lebih aman adalah menampilkan tombol/banner pemicu penutup setelah dialog selesai agar transisi tetap di bawah kendali pemain.
+
+- **Waktu baca subtitle pada shot `reunion` terlalu sempit, terutama baris kedua sebelum fade-out**
+  - **Lokasi:** `ending.json` (shot `reunion`, cue `subtitle` di `4.2` & `8.7`, `fade` di `12.3`)
+  - **Masalah:** Baris kedua (`at: 8.7`, 75 karakter, `cps: 26`) baru selesai tampil utuh pada `8.7 + 75/26 ≈ 11,58 dtk`, lalu fade ke hitam langsung dimulai pada `12,3 dtk`—hanya tersisa **~0,72 detik** untuk membaca kalimat utuh sebelum layar menggelap. Baris pertama (`at: 4.2`, `for: 4.5`, 93 karakter, `cps: 30`) selesai ketik di `7,3 dtk` dan hilang di `8,7 dtk` (hanya **1,4 detik** waktu baca setelah ketik selesai untuk dua kalimat).
+  - **Usulan perbaikan:** Perpanjang `duration` shot menjadi sekitar `14.5`–`15` detik (geser `fade` akhir ke `13.8`–`14.3`), serta beri jeda minimal ~2 detik setelah teks selesai diketik untuk kedua baris (mis. baris 1 `for: 5.2`, baris 2 `at: 9.4`).
+
+- **Teks `"KAPAL PENYELAMAT • SIAP MENJEMPUT"` membingungkan setelah cutscene penutup selesai ditonton**
+  - **Lokasi:** `RescueProgress.label`, `HabitatUi.syncRescue`
+  - **Masalah:** Saat semua puzzle selesai, HUD menampilkan `"KAPAL PENYELAMAT • SIAP MENJEMPUT"` secara permanen. Setelah pemain menonton cutscene penutup (kapal sudah mendarat dan menjemput) lalu kembali ke Habitat untuk terus bermain, teks ini terasa usang dan memberi kesan masih ada aksi yang harus diklik pemain untuk memulai penjemputan.
+  - **Usulan perbaikan:** Bedakan teks untuk kondisi pascapenutup (mis. jika `endingSeen`, tampilkan `"POS PULIH • 4/4"` atau `"PENYELAMATAN SELESAI • 4/4"`), atau jadikan bar penuh dapat diklik untuk memutar ulang penutup dengan label yang jelas.
+
+- **Heuristik `done == rescueDone + 1` rapuh untuk pemulihan asinkron, dan `rescueFlash` langsung terpotong pada frame pemicu**
+  - **Lokasi:** `HabitatUi.syncRescue`
+  - **Masalah:** (1) Jika progres dari server masuk secara asinkron setelah frame pertama dengan tepat 1 puzzle selesai (`0 -> 1`), syarat `rescueDone >= 0 && rescue.done() == rescueDone + 1` bernilai `true` dan memicu animasi serta flash palsu `"+1  SINYAL KAPAL MENGUAT"`, tidak konsisten dengan pemulihan ≥2 puzzle (`0 -> 2`). (2) `rescueFlash` langsung dikurangi `Gdx.graphics.getDeltaTime()` pada pemanggilan yang sama tepat setelah di-set; jika frame penyelesaian mengalami hitch besar (atau `syncRescue()` dipanggil lebih dari sekali per frame), durasi flash langsung berkurang drastis atau habis sebelum sempat terlihat.
+  - **Usulan perbaikan:** Tentukan animasi/flash dari event penyelesaian puzzle (atau flag `progressReady` setelah pemulihan selesai), bukan heuristik `+1`, dan kurangi `rescueFlash` di cabang `else` menggunakan parameter `delta` yang di-clamp.
+
+- **Lebar isi `RescueBar` dapat melampaui lebar lintasan**
+  - **Lokasi:** `RescueBar.draw`
+  - **Masalah:** `Math.max(h + 2f, w * shown)` memaksa lebar isi minimal `h + 2f` (9 px) selama `shown > 0f` tanpa membatasinya terhadap `w`. Pada frame sebelum layout menentukan lebar (`w == 0`) atau pada ukuran sempit (`w < h + 2f`), isi bar tergambar keluar dari batas lintasan.
+  - **Usulan perbaikan:** Batasi dengan lebar widget: `Math.min(w, Math.max(h + 2f, w * shown))` (dan lewati gambar isi jika `w <= 0f`).
+
+- **Label pembicara `"RADIO KRU"` kurang selaras saat kru sudah berhadapan langsung di layar**
+  - **Lokasi:** `ending.json` (shot `reunion`, cue `subtitle` di `4.2`)
+  - **Masalah:** Pada detik `4.2`–`8.7`, sprite `crew` sudah berjalan mendekat dan berdiri di depan astronaut, tetapi label pembicaranya masih `"RADIO KRU"` sementara astronaut berlabel `"ASTRONAUT"`. Ini sedikit membingungkan apakah suara masih berasal dari radio kapal/orbit atau dari kru di depan mata.
+  - **Usulan perbaikan:** Ubah label pembicara menjadi `"KRU PENYELAMAT"` atau `"KRU"` agar konsisten dengan `"ASTRONAUT"` (kecuali efek radio memang sengaja ditekankan di kedua pihak).
+
+Catatan singkat: Perhitungan fraksi pada `RescueProgress`, struktur easing dasar `RescueBar.act`, dan urutan depth layer sprite pada shot `reunion` di `ending.json` tidak memiliki masalah serius lain selain butir di atas.
